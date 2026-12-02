@@ -363,10 +363,14 @@ function ReportsTab({ reports, act }: Readonly<{ reports: ReportedThing[] | null
   if (reports === null)
     return <p className="muted">Reports aren’t set up yet. Run <code>supabase/15-reports.sql</code> in the Supabase SQL Editor.</p>;
   const shown = all ?? reports;
+  let summary = 'Nothing waiting. People can report posts, profiles and clubs from the app.';
+  if (all) summary = 'Every report, newest first.';
+  else if (reports.length === 1) summary = '1 thing waiting for you.';
+  else if (reports.length) summary = `${reports.length} things waiting for you.`;
   return (
     <>
       <div className="admin-toolbar">
-        <p className="muted small">{all ? 'Every report, newest first.' : reports.length ? `${reports.length} thing${reports.length === 1 ? '' : 's'} waiting for you.` : 'Nothing waiting. People can report posts, profiles and clubs from the app.'}</p>
+        <p className="muted small">{summary}</p>
         <button className="link small" onClick={async () => setAll(all ? undefined : await adminReports('all'))}>{all ? 'Show only open' : 'Show handled ones too'}</button>
       </div>
       <ul className="admin-list">

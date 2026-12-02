@@ -11,7 +11,7 @@ export function ReportButton({ kind, id, className = 'link small muted' }: Reado
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  if (done) return <span className="muted small report-done" role="status">Thanks. It’s been sent to the people who run Stacks.</span>;
+  if (done) return <output className="muted small report-done">Thanks. It’s been sent to the people who run Stacks.</output>;
   if (!open)
     return (
       <button type="button" className={className} onClick={() => setOpen(true)}>

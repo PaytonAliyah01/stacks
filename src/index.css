@@ -1607,7 +1607,7 @@ output.account-info {
 .report-form p { margin: 0; }
 .report-reason { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
 .report-reason input { width: auto; }
-.report-done { flex-basis: 100%; }
+.report-done { display: block; flex-basis: 100%; }
 .post-actions:has(.report-form), .profile-actions:has(.report-form), .buddy-actions:has(.report-form) { flex-wrap: wrap; }
 .admin-report { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
 .admin-report.open { border-left: 4px solid var(--bad); }
