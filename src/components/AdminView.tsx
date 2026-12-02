@@ -421,7 +421,7 @@ function SignupsTab({ s, act }: Readonly<{ s: SignupSettings | null; act: (f: ()
           <legend className="sr-only">Sign-ups</legend>
           {MODES.map((m) => (
             <label key={m.v} className={`admin-mode ${s.mode === m.v ? 'on' : ''}`}>
-              <input type="radio" name="signup-mode" checked={s.mode === m.v} onChange={() => void act(() => setSignupMode(m.v))} />
+              <input type="radio" name="signup-mode" aria-label={`${m.label}: ${m.help}`} checked={s.mode === m.v} onChange={() => void act(() => setSignupMode(m.v))} />
               <span><strong>{m.label}</strong><span className="muted small">{m.help}</span></span>
             </label>
           ))}
