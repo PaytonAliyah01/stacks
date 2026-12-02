@@ -3,6 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { Avatar } from './ProfileEditor';
 import type { Profile } from '../lib/profile';
 import { countOf } from '../lib/labels';
+import { inviteFromUrl, inviteWorks, signupMode, type SignupMode } from '../lib/signups';
 import { SITE_URL, deleteMyAccount, pendingCount, signOut, supabase, syncNow, type SyncState } from '../lib/cloud';
 
 interface Props {
@@ -38,6 +39,7 @@ function authMessage(e: { message?: string } | null | undefined): string {
   if (/password should be|at least 6/i.test(m)) return 'Your password needs at least 6 characters.';
   if (/rate limit|too many/i.test(m)) return 'Too many tries. Wait a minute and try again.';
   if (/fetch|network/i.test(m)) return 'No internet connection. Try again when you’re online.';
+  if (/database error saving new user/i.test(m)) return 'Stacks couldn’t make the account. Sign-ups may be closed, or the invite code has run out.';
   return m || 'Something went wrong. Try again.';
 }
 
@@ -64,6 +66,8 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();
   const [confirmOut, setConfirmOut] = useState(false);
+  const [joinMode, setJoinMode] = useState<SignupMode>('open');
+  const [invite, setInvite] = useState(() => inviteFromUrl());
   const [deleting, setDeleting] = useState(false);
   const [typedDelete, setTypedDelete] = useState('');
 
@@ -86,6 +90,10 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
     }
   };
 
+  useEffect(() => {
+    if (mode === 'signup' && !user) void signupMode().then(setJoinMode);
+  }, [mode, user]);
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (recovering) {
@@ -105,7 +113,12 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
     }
     if (mode === 'signup') {
       return run(async () => {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: SITE_URL } });
+        const current = await signupMode();
+        setJoinMode(current);
+        if (current === 'closed') throw new Error('Stacks isn’t taking new accounts right now.');
+        if (current === 'invite' && !(await inviteWorks(invite))) throw new Error('That invite code doesn’t work. Check it, or ask the person who invited you for a new one.');
+        const data_ = current === 'invite' ? { invite_code: invite.trim().toUpperCase() } : undefined;
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: SITE_URL, data: data_ } });
         if (error) throw error;
         if (!data.session) setInfo(`Almost done. We sent an email to ${email.trim()}. Press the link in it, then sign in here.`);
       });
@@ -228,6 +241,16 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
                 <span>Email</span>
                 <input id="acct-email" type="email" autoComplete="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
               </label>
+              {mode === 'signup' && joinMode === 'closed' && (
+                <p className="account-error">Stacks isn’t taking new accounts right now. You can still use it on this device without an account.</p>
+              )}
+              {mode === 'signup' && joinMode === 'invite' && (
+                <label className="field">
+                  <span>Invite code</span>
+                  <input id="acct-invite" value={invite} onChange={(e) => setInvite(e.target.value.toUpperCase())} autoCapitalize="characters" autoComplete="off" spellCheck={false} required />
+                  <span className="hint">Stacks is invite only for now. Ask a friend who uses it for a code.</span>
+                </label>
+              )}
               {mode !== 'forgot' && (
                 <label className="field">
                   <span>Password</span>
@@ -243,7 +266,7 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
                   {mode === 'signup' && <span className="hint">At least 6 characters.</span>}
                 </label>
               )}
-              <button type="submit" className="btn primary" disabled={busy}>
+              <button type="submit" className="btn primary" disabled={busy || (mode === 'signup' && joinMode === 'closed')}>
                 {busy ? 'One moment…' : SUBMIT_LABELS[mode]}
               </button>
               <div className="account-switch">

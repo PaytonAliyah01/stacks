@@ -243,6 +243,8 @@ Friends → **+ Find people** (on every Friends page) searches by part of a name
 
 **Reports:** a quiet **Report** link on other people's feed posts, profiles and clubs lets anyone signed in flag something (rude, inappropriate, spam or other, plus an optional note). The person reported is never told who reported them. Reports for the same thing are grouped in the admin page's **Reports** tab (with a count badge), where you can remove the post or club, clear the profile, suspend the owner for 7 days, or dismiss it. Uses `supabase/15-reports.sql` (after 13).
 
+**Sign-ups:** the admin page's **Sign-ups** tab sets who can make an account: **Open**, **Invite only** or **Closed**. Invite codes (8 characters, no look-alike letters) can be limited to 1, 5 or 20 uses and to a week or a month; **Copy invite message** copies a link like `…/stacks/?invite=CODE`, which opens the sign-up form with the code filled in. A trigger on `auth.users` enforces the setting, so it can't be skipped by calling Supabase directly; while it isn't Open, adding a user in the Supabase dashboard is refused too. Uses `supabase/16-signups.sql` (after 13).
+
 **Deleting your own account:** Account → **Delete my account…** (type "delete" to confirm) removes the account and everything tied to it on the server, and either clears this device or keeps the library here without an account. Uses `supabase/14-delete-account.sql`. Admin accounts can't delete themselves this way.
 
 Every admin action is a database function that first checks the caller is in `public.admins`, so opening `#admin` on another account just shows "Admins only". Uses `supabase/13-admin.sql`; then follow the steps at the top of that file to create the `admin` account in the Supabase dashboard and mark it as admin.
