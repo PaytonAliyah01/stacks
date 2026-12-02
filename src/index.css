@@ -1578,3 +1578,4 @@ output.account-info {
 .admin-delete p { margin: 0; font-size: 0.88rem; }
 .admin-note { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
+.admin-note { display: block; }

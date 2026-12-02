@@ -160,7 +160,7 @@ function UserRow({ u, me, act }: Readonly<{ u: AdminUser; me?: string; act: (f: 
         {deleting && (
           <div className="admin-delete">
             <p>This deletes {name}’s account and their whole library, friends, posts and clubs. It can’t be undone. Type <strong>{name}</strong> to confirm.</p>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the name to confirm" autoFocus />
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the name to confirm" />
             <div className="admin-actions">
               <button className="btn danger small-btn" disabled={typed.trim() !== name} onClick={() => act(() => deleteUser(u.id))}>Delete forever</button>
               <button className="btn ghost small-btn" onClick={() => { setDeleting(false); setTyped(''); }}>Cancel</button>
@@ -186,13 +186,13 @@ function UsersTab({ users, me, act }: Readonly<{ users: AdminUser[]; me?: string
     <>
       <div className="admin-toolbar">
         <input type="search" placeholder="Search by name, username or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
-        <div className="seg" role="group" aria-label="Sort">
+        <fieldset className="seg" aria-label="Sort">
           {(['new', 'active', 'library'] as const).map((s) => (
             <button key={s} className={sort === s ? 'active' : ''} onClick={() => setSort(s)}>
               {{ new: 'Newest', active: 'Last signed in', library: 'Biggest library' }[s]}
             </button>
           ))}
-        </div>
+        </fieldset>
       </div>
       <p className="muted small">{shown.length === users.length ? `${users.length} accounts` : `${shown.length} of ${users.length} accounts`}</p>
       <ul className="admin-list">
@@ -325,7 +325,7 @@ export function AdminView() {
           </button>
         ))}
       </nav>
-      {note && <p className="admin-note" role="status">{note}</p>}
+      {note && <output className="admin-note">{note}</output>}
       {tab === 'overview' && <OverviewTab o={state.overview} />}
       {tab === 'users' && <UsersTab users={state.users} me={me} act={act} />}
       {tab === 'posts' && <PostsTab posts={state.posts} act={act} />}
