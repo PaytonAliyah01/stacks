@@ -3,6 +3,7 @@ import { Avatar } from './ProfileEditor';
 import { AnnouncementView } from './AnnouncementBanner';
 import { reasonLabel } from '../lib/reports';
 import { SITE_URL } from '../lib/cloud';
+import { CHECKS, runCheck, type HealthResult } from '../lib/health';
 import {
   AdminNotReady,
   NotAdmin,
@@ -43,7 +44,7 @@ import {
   type AnnouncementTone,
 } from '../lib/admin';
 
-type Tab = 'overview' | 'reports' | 'users' | 'posts' | 'clubs' | 'signups' | 'announce' | 'log';
+type Tab = 'overview' | 'reports' | 'users' | 'posts' | 'clubs' | 'signups' | 'announce' | 'email' | 'health' | 'log';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'reports', label: 'Reports' },
@@ -52,6 +53,8 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'clubs', label: 'Clubs' },
   { id: 'signups', label: 'Sign-ups' },
   { id: 'announce', label: 'Announcement' },
+  { id: 'email', label: 'Email users' },
+  { id: 'health', label: 'Health' },
   { id: 'log', label: 'Log' },
 ];
 
@@ -503,6 +506,108 @@ function SignupsTab({ s, act }: Readonly<{ s: SignupSettings | null; act: (f: ()
   );
 }
 
+const HEALTH_WORD = { ok: 'Working', warn: 'Check', down: 'Not working' } as const;
+
+function HealthTab() {
+  const [results, setResults] = useState<Record<string, HealthResult>>({});
+  const [running, setRunning] = useState(false);
+  const [at, setAt] = useState<Date>();
+  const run = useCallback(async () => {
+    setRunning(true);
+    setResults({});
+    await Promise.all(CHECKS.map(async (c) => {
+      const r = await runCheck(c);
+      setResults((x) => ({ ...x, [r.id]: r }));
+    }));
+    setAt(new Date());
+    setRunning(false);
+  }, []);
+  useEffect(() => {
+    void run();
+  }, [run]);
+  const list = Object.values(results);
+  const bad = list.filter((r) => r.state !== 'ok').length;
+  let summary = 'Checking…';
+  if (!running) summary = bad ? `${bad} of ${CHECKS.length} need a look.` : `All ${CHECKS.length} working.`;
+  return (
+    <>
+      <div className="admin-toolbar">
+        <p className="muted small">{summary}{at && !running ? ` Checked at ${at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.` : ''}</p>
+        <button className="btn ghost small-btn" disabled={running} onClick={() => void run()}>{running ? 'Checking…' : 'Check again'}</button>
+      </div>
+      <ul className="admin-list">
+        {CHECKS.map((c) => {
+          const r = results[c.id];
+          return (
+            <li key={c.id} className={`admin-row admin-health ${r?.state ?? 'pending'}`}>
+              <div>
+                <strong>{c.name}</strong> <span className="muted small">· {c.what}</span>
+                <div className="small">{r ? r.detail : 'Checking…'}</div>
+              </div>
+              <span className="admin-health-state">
+                {r ? <><span className={`admin-dot ${r.state}`} aria-hidden="true" />{HEALTH_WORD[r.state]}<span className="muted small"> · {r.ms} ms</span></> : <span className="muted small">…</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="muted small">These run from your browser, so a “Couldn’t reach it” here can also mean your own network blocks that site. Google Books’ shared key only works on the Stacks website itself.</p>
+    </>
+  );
+}
+
+function EmailTab({ users }: Readonly<{ users: AdminUser[] }>) {
+  const [who, setWho] = useState<'all' | 'active' | 'new'>('all');
+  const [copied, setCopied] = useState(false);
+  const now = Date.now();
+  const day = 86_400_000;
+  const people = users.filter((u) => {
+    if (!u.email || u.is_admin || isSuspended(u, now) || u.email.endsWith('.example')) return false;
+    if (who === 'active') return !!u.last_sign_in_at && now - new Date(u.last_sign_in_at).getTime() < 30 * day;
+    if (who === 'new') return now - new Date(u.created_at).getTime() < 30 * day;
+    return true;
+  });
+  const emails = people.map((u) => u.email!);
+  const mailto = `mailto:?bcc=${emails.map(encodeURIComponent).join(',')}&subject=${encodeURIComponent('News from Stacks')}`;
+  return (
+    <div className="admin-announce">
+      <section className="panel">
+        <h2>Email your users</h2>
+        <p className="muted small">
+          Stacks doesn’t send email itself. Copy the addresses into your own email and put them in <strong>Bcc</strong>, so nobody sees anyone else’s address.
+          For a quick note everyone sees in the app, use an announcement instead.
+        </p>
+        <fieldset className="seg" aria-label="Who to email">
+          {(['all', 'active', 'new'] as const).map((w) => (
+            <button type="button" key={w} className={who === w ? 'active' : ''} onClick={() => { setWho(w); setCopied(false); }}>
+              {{ all: 'Everyone', active: 'Signed in last 30 days', new: 'Joined last 30 days' }[w]}
+            </button>
+          ))}
+        </fieldset>
+        <p><strong>{emails.length}</strong> {emails.length === 1 ? 'person' : 'people'} (not counting admin or suspended accounts)</p>
+        <div className="admin-actions">
+          <button
+            className="btn primary"
+            disabled={!emails.length}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(emails.join(', '));
+                setCopied(true);
+              } catch {
+                setCopied(false);
+              }
+            }}
+          >
+            {copied ? 'Copied' : 'Copy addresses'}
+          </button>
+          {emails.length > 0 && emails.length <= 50 && <a className="btn ghost" href={mailto}>Open in my email app</a>}
+        </div>
+        {emails.length > 0 && <textarea className="admin-emails" readOnly rows={4} value={emails.join(', ')} aria-label="Email addresses" />}
+      </section>
+    </div>
+  );
+}
+
 function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
   if (!log.length) return <p className="muted">Nothing changed yet. Everything you do here is listed.</p>;
   return (
@@ -640,6 +745,8 @@ export function AdminView() {
       {tab === 'clubs' && <ClubsTab clubs={state.clubs} act={act} />}
       {tab === 'signups' && <SignupsTab s={state.signups} act={act} />}
       {tab === 'announce' && <AnnounceTab current={state.announcement} act={act} />}
+      {tab === 'email' && <EmailTab users={state.users} />}
+      {tab === 'health' && <HealthTab />}
       {tab === 'log' && <LogTab log={state.log} />}
     </Frame>
   );

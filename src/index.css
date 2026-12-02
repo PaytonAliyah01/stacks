@@ -1626,3 +1626,11 @@ output.account-info {
 .admin-old-codes { margin-top: 8px; gap: 4px; }
 .admin-announce .admin-mode { flex-direction: row; font-weight: 400; }
 .admin-announce .admin-invite-form { display: grid; align-items: end; }
+.admin-health-state { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.admin-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.admin-dot.ok { background: var(--accent); }
+.admin-dot.warn { background: #c48a1a; }
+.admin-dot.down { background: var(--bad); }
+.admin-health.down { border-left: 4px solid var(--bad); }
+.admin-health.warn { border-left: 4px solid #c48a1a; }
+.admin-emails { width: 100%; font-size: 0.85rem; }
