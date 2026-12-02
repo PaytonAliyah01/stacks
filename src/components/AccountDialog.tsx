@@ -3,7 +3,7 @@ import type { User } from '@supabase/supabase-js';
 import { Avatar } from './ProfileEditor';
 import type { Profile } from '../lib/profile';
 import { countOf } from '../lib/labels';
-import { SITE_URL, pendingCount, signOut, supabase, syncNow, type SyncState } from '../lib/cloud';
+import { SITE_URL, deleteMyAccount, pendingCount, signOut, supabase, syncNow, type SyncState } from '../lib/cloud';
 
 interface Props {
   user: User | null;
@@ -64,6 +64,8 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
   const [error, setError] = useState<string>();
   const [info, setInfo] = useState<string>();
   const [confirmOut, setConfirmOut] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [typedDelete, setTypedDelete] = useState('');
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -113,6 +115,12 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
       if (error) throw error;
     });
   };
+
+  const doDelete = (keepCopy: boolean) =>
+    run(async () => {
+      await deleteMyAccount(keepCopy);
+      onSignedOut();
+    });
 
   const doSignOut = (keepCopy: boolean) =>
     run(async () => {
@@ -190,6 +198,23 @@ export function AccountDialog({ user, sync, recovering, onClose, onSignedOut, pr
                     <button type="button" className="link small" onClick={() => setConfirmOut(false)}>Cancel</button>
                   </div>
                   {pendingCount() > 0 && <p className="muted small">{pendingCount()} change{pendingCount() === 1 ? ' is' : 's are'} still waiting to be sent.</p>}
+                </div>
+              )}
+              {!deleting && !confirmOut && (
+                <button type="button" className="link small danger-text account-delete-link" onClick={() => setDeleting(true)}>Delete my account…</button>
+              )}
+              {deleting && (
+                <div className="account-signout account-delete">
+                  <p>
+                    This deletes your account and everything in it for good: your synced library, profile, friends, feed posts, clubs you started, loans and wishlist.
+                    It can’t be undone. Type <strong>delete</strong> to confirm.
+                  </p>
+                  <input value={typedDelete} onChange={(e) => setTypedDelete(e.target.value)} aria-label="Type delete to confirm" autoCapitalize="none" spellCheck={false} />
+                  <div className="account-actions">
+                    <button type="button" className="btn danger" disabled={busy || typedDelete.trim().toLowerCase() !== 'delete'} onClick={() => doDelete(false)}>Delete account and this device’s copy</button>
+                    <button type="button" className="btn ghost" disabled={busy || typedDelete.trim().toLowerCase() !== 'delete'} onClick={() => doDelete(true)}>Delete account, keep my library here</button>
+                    <button type="button" className="link small" onClick={() => { setDeleting(false); setTypedDelete(''); }}>Cancel</button>
+                  </div>
                 </div>
               )}
             </>

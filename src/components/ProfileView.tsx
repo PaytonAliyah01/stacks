@@ -7,6 +7,7 @@ import { FriendWishlist } from './FriendWishlist';
 import type { Loan } from '../lib/lending';
 import { findUser, type Found, type Friend } from '../lib/friends';
 import { loadProfileByUsername, profileLink, type Profile, type ShowcaseItem } from '../lib/profile';
+import { ReportButton } from './ReportButton';
 
 interface Props {
   username: string;
@@ -156,6 +157,7 @@ export function ProfileView({ username, mine, signedIn, onEdit, onBack, onSignIn
             {own && <button className="btn" onClick={onEdit}>Edit profile</button>}
             {!own && addFriend(p)}
             <button className="btn ghost" onClick={copy}>{copied ? 'Link copied' : 'Copy link'}</button>
+            {!own && signedIn && <ReportButton kind="profile" id={p.id} />}
           </div>
         </div>
         {p.bio && <p className="profile-bio">{p.bio}</p>}

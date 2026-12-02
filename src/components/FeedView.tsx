@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Avatar } from './ProfileEditor';
 import { Cover } from './Cover';
 import { deleteActivity, loadFeed, sentence, setLiked, type FeedEntry } from '../lib/feed';
+import { ReportButton } from './ReportButton';
 
 interface Props {
   uid: string;
@@ -82,6 +83,7 @@ function Post({ e, mine, onOpenProfile, onChange, onGone }: Readonly<{ e: FeedEn
             ) : (
               <button className="icon-btn" onClick={() => setMenu(true)} aria-label="More">⋯</button>
             ))}
+          {!mine && <ReportButton kind="post" id={e.id} />}
         </div>
       </div>
     </li>

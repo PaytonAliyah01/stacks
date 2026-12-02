@@ -7,6 +7,7 @@ import { ReadCard } from './BuddyView';
 import { currentReading, formatDay } from '../lib/reading';
 import type { Friend } from '../lib/friends';
 import type { BuddyBook, BuddyRead } from '../lib/buddy';
+import { ReportButton } from './ReportButton';
 import {
   clubBookOf,
   currentRead,
@@ -503,6 +504,7 @@ function ClubPage(props: Readonly<Props & { club: Club; onBack: () => void }>) {
         ) : (
           <button className="link small muted" onClick={() => setMode('leave')}>Leave club</button>
         )}
+        {!host && <ReportButton kind="club" id={club.id} />}
       </div>
       <ClubManage c={c} error={error} notIn={notIn} />
 

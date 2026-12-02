@@ -267,6 +267,38 @@ export function startSync() {
   window.setInterval(() => session && !document.hidden && void syncNow(), 60_000);
 }
 
+/**
+ * Deletes your account and everything in it on the server (supabase/14-delete-account.sql),
+ * then signs out here. keepCopy leaves your library in this browser, without an account.
+ */
+export async function deleteMyAccount(keepCopy: boolean) {
+  const uid = session?.user.id ?? (await supabase.auth.getSession()).data.session?.user.id;
+  if (!uid) throw new Error('Sign in first.');
+  // Profile pictures live in storage, which doesn't follow the account; tidy them first.
+  try {
+    const { data: files } = await supabase.storage.from('avatars').list(uid);
+    if (files?.length) await supabase.storage.from('avatars').remove(files.map((f) => `${uid}/${f.name}`));
+  } catch {
+    /* not fatal */
+  }
+  const { error } = await supabase.rpc('delete_my_account');
+  if (error) {
+    if (error.code === 'PGRST202' || /schema cache|does not exist/i.test(error.message)) throw new Error('Deleting accounts isn’t set up on the server yet (supabase/14-delete-account.sql).');
+    throw new Error(error.message);
+  }
+  await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+  session = null;
+  if (keepCopy) {
+    // Nothing is waiting to be sent any more, and this copy belongs to nobody.
+    dirty = new Set();
+    saveDirty();
+  } else {
+    await clearLocal();
+  }
+  write(OWNER_KEY, null);
+  setState({ kind: 'off' });
+}
+
 /** Sends anything not yet sent, signs out, and empties this device so the next person starts clean. */
 export async function signOut(keepCopy: boolean) {
   await syncNow().catch(() => undefined);

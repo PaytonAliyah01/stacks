@@ -194,3 +194,35 @@ export function dismissAnnouncement(id: string) {
     /* storage blocked */
   }
 }
+
+export interface ReportEntry {
+  id: string;
+  reason: string;
+  note: string;
+  by: string | null;
+  at: string;
+  status: 'open' | 'resolved' | 'dismissed';
+}
+export interface ReportedThing {
+  kind: 'post' | 'profile' | 'club';
+  target: string;
+  owner_id: string | null;
+  owner_username: string | null;
+  summary: string | null;
+  detail: string | null;
+  still_there: boolean;
+  reports: ReportEntry[];
+  latest: string;
+}
+
+/** Reported posts, profiles and clubs; null when supabase/15-reports.sql hasn't been run. */
+export async function adminReports(which: 'open' | 'all' = 'open'): Promise<ReportedThing[] | null> {
+  try {
+    return (await call<ReportedThing[]>('admin_reports', { which })) ?? [];
+  } catch (e) {
+    if (e instanceof AdminNotReady) return null;
+    throw e;
+  }
+}
+export const closeReports = (kind: ReportedThing['kind'], id: string, outcome: 'resolved' | 'dismissed') =>
+  call<void>('admin_close_reports', { what: kind, thing: id, outcome });
