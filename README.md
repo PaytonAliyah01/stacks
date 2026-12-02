@@ -237,3 +237,9 @@ More → **Share my shelves…** makes a secret link anyone can open, even witho
 
 Friends → **+ Find people** (on every Friends page) searches by part of a name or username. People whose profile is visible to friends or everyone show up as you'd expect; a private profile only shows up when you type its exact username. "People you may know" lists friends of your friends with how many friends you share. Opening someone's profile link always shows their name and an **Add friend** button, even when their profile is private (signed-out visitors are asked to sign in first). Uses `supabase/12-find-people.sql`; until it's run, search falls back to exact usernames.
 
+### Admin page
+
+`#admin` (also **More → Admin**, shown only to admins) is for whoever runs Stacks. **Overview** shows accounts, sign-ups and activity in the last week and month, total books, records, posts, friendships and clubs, and a 30-day sign-up chart. **Users** lists every account with email, join date, last sign-in and library size, with search and sorting. You can clear someone's profile name, bio and picture, suspend them for 7 days or until lifted (this signs them out), or delete their account after typing their name. **Feed posts** and **Clubs** let you remove a post or a club, and **Log** lists everything done here.
+
+Every admin action is a database function that first checks the caller is in `public.admins`, so opening `#admin` on another account just shows "Admins only". Uses `supabase/13-admin.sql`; after running it, add yourself with the `insert into public.admins …` line at the top of that file, using the email you sign in with.
+

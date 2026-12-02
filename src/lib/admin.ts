@@ -1,0 +1,133 @@
+import { supabase } from './cloud';
+
+/**
+ * Admin page (#admin). Every call here goes through a database function that
+ * checks you are listed in public.admins (supabase/13-admin.sql), so the page
+ * being reachable by URL doesn't let anyone else see or change anything.
+ */
+
+export interface AdminOverview {
+  users: number;
+  new_7d: number;
+  new_30d: number;
+  active_7d: number;
+  active_sync_7d: number;
+  profiles: number;
+  books: number;
+  music: number;
+  readings: number;
+  posts: number;
+  friendships: number;
+  clubs: number;
+  signups: { day: string; n: number }[];
+}
+
+export interface AdminUser {
+  id: string;
+  email: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  banned_until: string | null;
+  username: string | null;
+  display_name: string | null;
+  avatar_url: string | null;
+  avatar_color: string | null;
+  bio: string | null;
+  visibility: string | null;
+  books: number;
+  music: number;
+  last_sync: string | null;
+  is_admin: boolean;
+}
+
+export interface AdminPost {
+  id: string;
+  user_id: string;
+  username: string | null;
+  kind: string;
+  items: { title?: string; by?: string }[];
+  created_at: string;
+}
+
+export interface AdminClub {
+  id: string;
+  owner: string;
+  username: string | null;
+  name: string;
+  about: string;
+  members: number;
+  created_at: string;
+}
+
+export interface AdminLogEntry {
+  id: number;
+  admin_name: string | null;
+  action: string;
+  target: string | null;
+  detail: string;
+  created_at: string;
+}
+
+export class AdminNotReady extends Error {
+  constructor() {
+    super('The admin tools aren’t set up on the server yet (run supabase/13-admin.sql).');
+  }
+}
+export class NotAdmin extends Error {
+  constructor() {
+    super('This account isn’t an admin.');
+  }
+}
+
+type PgError = { code?: string; message: string } | null;
+function check(error: PgError) {
+  if (!error) return;
+  if (error.code === 'PGRST202' || error.code === '42883' || /schema cache|does not exist/i.test(error.message)) throw new AdminNotReady();
+  if (error.code === '42501' || /not allowed/i.test(error.message)) throw new NotAdmin();
+  throw new Error(error.message);
+}
+
+async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args);
+  check(error);
+  return data as T;
+}
+
+/** Quietly false when the server isn't set up or you're signed out. */
+export async function amAdmin(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('is_admin');
+  return !error && data === true;
+}
+
+export const adminOverview = () => call<AdminOverview>('admin_overview');
+export const adminUsers = async () => (await call<AdminUser[]>('admin_users')) ?? [];
+export const adminPosts = async (max = 50) => (await call<AdminPost[]>('admin_posts', { max_rows: max })) ?? [];
+export const adminClubs = async () => (await call<AdminClub[]>('admin_clubs')) ?? [];
+export const adminLog = async () => (await call<AdminLogEntry[]>('admin_log_recent')) ?? [];
+
+export const removePost = (id: string) => call<void>('admin_remove_post', { post: id });
+export const removeClub = (id: string) => call<void>('admin_remove_club', { club: id });
+export const resetProfile = (id: string) => call<void>('admin_reset_profile', { who: id });
+export const suspendUser = (id: string, days: number) => call<void>('admin_suspend', { who: id, days });
+export const deleteUser = (id: string) => call<void>('admin_delete_user', { who: id });
+
+export const isSuspended = (u: Pick<AdminUser, 'banned_until'>, now = Date.now()) =>
+  !!u.banned_until && new Date(u.banned_until).getTime() > now;
+
+/** "3 days ago", "today", "never". */
+export function ago(iso: string | null | undefined, now = Date.now()): string {
+  if (!iso) return 'never';
+  const days = Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+  if (days <= 0) return 'today';
+  if (days === 1) return 'yesterday';
+  if (days < 60) return `${days} days ago`;
+  const months = Math.floor(days / 30);
+  if (months < 24) return `${months} months ago`;
+  return `${Math.floor(days / 365)} years ago`;
+}
+
+export function matchesUser(u: AdminUser, q: string): boolean {
+  const s = q.trim().toLowerCase().replace(/^@/, '');
+  if (!s) return true;
+  return [u.username, u.display_name, u.email].some((x) => x?.toLowerCase().includes(s));
+}

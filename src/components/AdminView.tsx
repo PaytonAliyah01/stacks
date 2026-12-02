@@ -1,0 +1,336 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { supabase } from '../lib/cloud';
+import { Avatar } from './ProfileEditor';
+import {
+  AdminNotReady,
+  NotAdmin,
+  adminClubs,
+  adminLog,
+  adminOverview,
+  adminPosts,
+  adminUsers,
+  ago,
+  deleteUser,
+  isSuspended,
+  matchesUser,
+  removeClub,
+  removePost,
+  resetProfile,
+  suspendUser,
+  type AdminClub,
+  type AdminLogEntry,
+  type AdminOverview,
+  type AdminPost,
+  type AdminUser,
+} from '../lib/admin';
+
+type Tab = 'overview' | 'users' | 'posts' | 'clubs' | 'log';
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'users', label: 'Users' },
+  { id: 'posts', label: 'Feed posts' },
+  { id: 'clubs', label: 'Clubs' },
+  { id: 'log', label: 'Log' },
+];
+
+const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const POST_WORDS: Record<string, string> = { started: 'started', finished: 'finished', dnf: 'stopped reading', rated: 'rated', spin: 'played', added: 'added' };
+
+function Frame({ children }: Readonly<{ children: React.ReactNode }>) {
+  const home = location.pathname;
+  return (
+    <div className="shared-page admin-page">
+      <header className="shared-top">
+        <a className="brand" href={home} aria-label="Stacks">
+          <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
+          <span className="brand-name">Stacks admin</span>
+        </a>
+        <a className="btn ghost" href={home}>Back to Stacks</a>
+      </header>
+      <main className="shared-main">{children}</main>
+    </div>
+  );
+}
+
+/** A button that asks "Sure?" in place before doing something. */
+function Confirm({ label, sure, onYes, danger }: Readonly<{ label: string; sure: string; onYes: () => Promise<void>; danger?: boolean }>) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) return <button className="btn ghost small-btn" onClick={() => setAsking(true)}>{label}</button>;
+  return (
+    <span className="admin-confirm">
+      <span>{sure}</span>
+      <button
+        className={`btn small-btn ${danger ? 'danger' : 'primary'}`}
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await onYes();
+          } finally {
+            setBusy(false);
+            setAsking(false);
+          }
+        }}
+      >
+        {busy ? 'Working…' : 'Yes'}
+      </button>
+      <button className="btn ghost small-btn" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+    </span>
+  );
+}
+
+function Tile({ n, label, sub }: Readonly<{ n: number; label: string; sub?: string }>) {
+  return (
+    <div className="admin-tile">
+      <span className="admin-tile-n">{n.toLocaleString()}</span>
+      <span className="admin-tile-label">{label}</span>
+      {sub && <span className="admin-tile-sub muted">{sub}</span>}
+    </div>
+  );
+}
+
+function OverviewTab({ o }: Readonly<{ o: AdminOverview }>) {
+  const max = Math.max(1, ...o.signups.map((s) => s.n));
+  return (
+    <>
+      <div className="admin-tiles">
+        <Tile n={o.users} label="Accounts" sub={`${o.profiles.toLocaleString()} with a profile`} />
+        <Tile n={o.new_7d} label="New this week" sub={`${o.new_30d.toLocaleString()} in 30 days`} />
+        <Tile n={o.active_7d} label="Signed in this week" sub={`${o.active_sync_7d.toLocaleString()} changed their library`} />
+        <Tile n={o.books} label="Books" />
+        <Tile n={o.music} label="Records and CDs" />
+        <Tile n={o.readings} label="Reading logs" />
+        <Tile n={o.posts} label="Feed posts" />
+        <Tile n={o.friendships} label="Friendships" />
+        <Tile n={o.clubs} label="Book clubs" />
+      </div>
+      <section className="panel admin-signups">
+        <h2>Sign-ups, last 30 days</h2>
+        <div className="admin-spark" role="img" aria-label={`${o.new_30d} sign-ups in the last 30 days`}>
+          {o.signups.map((s) => (
+            <span key={s.day} title={`${date(s.day)}: ${s.n}`} style={{ height: `${Math.max(4, (s.n / max) * 100)}%` }} className={s.n ? '' : 'zero'} />
+          ))}
+        </div>
+        <div className="admin-spark-axis muted"><span>{date(o.signups[0]?.day ?? new Date().toISOString())}</span><span>Today</span></div>
+      </section>
+    </>
+  );
+}
+
+function UserRow({ u, me, act }: Readonly<{ u: AdminUser; me?: string; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const [typed, setTyped] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const name = u.username ?? u.email ?? u.id.slice(0, 8);
+  const suspended = isSuspended(u);
+  const self = u.id === me;
+  return (
+    <li className={`admin-user ${suspended ? 'suspended' : ''}`}>
+      <Avatar p={{ avatar_url: u.avatar_url, avatar_color: u.avatar_color ?? '#8a948e', display_name: u.display_name ?? '', username: name }} size={40} />
+      <div className="admin-user-main">
+        <div className="admin-user-name">
+          <strong>{u.display_name || name}</strong>
+          {u.username && <a href={`${location.pathname}#@${u.username}`} className="muted">@{u.username}</a>}
+          {u.is_admin && <span className="admin-badge">Admin</span>}
+          {suspended && <span className="admin-badge bad">Suspended until {date(u.banned_until!)}</span>}
+          {!u.username && <span className="admin-badge quiet">No profile</span>}
+        </div>
+        <div className="muted small">{u.email}</div>
+        <div className="muted small">
+          Joined {date(u.created_at)} · Last sign-in {ago(u.last_sign_in_at)} · {u.books.toLocaleString()} books · {u.music.toLocaleString()} records
+          {u.visibility ? ` · Profile: ${u.visibility}` : ''}
+        </div>
+        {u.bio && <p className="admin-bio">{u.bio}</p>}
+        {!self && (
+          <div className="admin-actions">
+            {(u.bio || u.display_name || u.avatar_url) && (
+              <Confirm label="Clear name, bio and picture" sure="Clear what they show on their profile?" onYes={() => act(() => resetProfile(u.id))} />
+            )}
+            {suspended ? (
+              <Confirm label="Lift suspension" sure="Let them sign in again?" onYes={() => act(() => suspendUser(u.id, 0))} />
+            ) : (
+              <>
+                <Confirm label="Suspend 7 days" sure="Sign them out and block sign-in for 7 days?" onYes={() => act(() => suspendUser(u.id, 7))} />
+                <Confirm label="Suspend" sure="Block sign-in until you lift it?" onYes={() => act(() => suspendUser(u.id, 36500))} />
+              </>
+            )}
+            {!u.is_admin && !deleting && <button className="btn ghost small-btn danger-text" onClick={() => setDeleting(true)}>Delete account…</button>}
+          </div>
+        )}
+        {deleting && (
+          <div className="admin-delete">
+            <p>This deletes {name}’s account and their whole library, friends, posts and clubs. It can’t be undone. Type <strong>{name}</strong> to confirm.</p>
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Type the name to confirm" autoFocus />
+            <div className="admin-actions">
+              <button className="btn danger small-btn" disabled={typed.trim() !== name} onClick={() => act(() => deleteUser(u.id))}>Delete forever</button>
+              <button className="btn ghost small-btn" onClick={() => { setDeleting(false); setTyped(''); }}>Cancel</button>
+            </div>
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+function UsersTab({ users, me, act }: Readonly<{ users: AdminUser[]; me?: string; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState<'new' | 'active' | 'library'>('new');
+  const shown = useMemo(() => {
+    const hits = users.filter((u) => matchesUser(u, q));
+    const t = (s: string | null) => (s ? new Date(s).getTime() : 0);
+    if (sort === 'active') hits.sort((a, b) => t(b.last_sign_in_at) - t(a.last_sign_in_at));
+    if (sort === 'library') hits.sort((a, b) => b.books + b.music - (a.books + a.music));
+    return hits;
+  }, [users, q, sort]);
+  return (
+    <>
+      <div className="admin-toolbar">
+        <input type="search" placeholder="Search by name, username or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+        <div className="seg" role="group" aria-label="Sort">
+          {(['new', 'active', 'library'] as const).map((s) => (
+            <button key={s} className={sort === s ? 'active' : ''} onClick={() => setSort(s)}>
+              {{ new: 'Newest', active: 'Last signed in', library: 'Biggest library' }[s]}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="muted small">{shown.length === users.length ? `${users.length} accounts` : `${shown.length} of ${users.length} accounts`}</p>
+      <ul className="admin-list">
+        {shown.map((u) => <UserRow key={u.id} u={u} me={me} act={act} />)}
+      </ul>
+    </>
+  );
+}
+
+function PostsTab({ posts, act }: Readonly<{ posts: AdminPost[]; act: (f: () => Promise<void>) => Promise<void> }>) {
+  if (!posts.length) return <p className="muted">No feed posts yet.</p>;
+  return (
+    <ul className="admin-list">
+      {posts.map((p) => {
+        const titles = (p.items ?? []).map((x) => x.title).filter(Boolean);
+        return (
+          <li key={p.id} className="admin-row">
+            <div>
+              <strong>@{p.username ?? 'unknown'}</strong> {POST_WORDS[p.kind] ?? p.kind} {titles.slice(0, 3).join(', ')}
+              {titles.length > 3 ? ` and ${titles.length - 3} more` : ''}
+              <div className="muted small">{date(p.created_at)}</div>
+            </div>
+            <Confirm label="Remove" sure="Remove this post?" danger onYes={() => act(() => removePost(p.id))} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ClubsTab({ clubs, act }: Readonly<{ clubs: AdminClub[]; act: (f: () => Promise<void>) => Promise<void> }>) {
+  if (!clubs.length) return <p className="muted">No book clubs yet.</p>;
+  return (
+    <ul className="admin-list">
+      {clubs.map((c) => (
+        <li key={c.id} className="admin-row">
+          <div>
+            <strong>{c.name}</strong> <span className="muted">by @{c.username ?? 'unknown'} · {c.members} {c.members === 1 ? 'member' : 'members'} · {date(c.created_at)}</span>
+            {c.about && <p className="admin-bio">{c.about}</p>}
+          </div>
+          <Confirm label="Remove club" sure="Remove the club for everyone?" danger onYes={() => act(() => removeClub(c.id))} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
+  if (!log.length) return <p className="muted">Nothing changed yet. Everything you do here is listed.</p>;
+  return (
+    <ul className="admin-list">
+      {log.map((l) => (
+        <li key={l.id} className="admin-row">
+          <div>
+            <strong>{l.action}</strong> {l.detail && <span>{l.detail}</span>}
+            <div className="muted small">{new Date(l.created_at).toLocaleString()} by @{l.admin_name ?? 'admin'}</div>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+type State =
+  | { kind: 'loading' }
+  | { kind: 'signed-out' }
+  | { kind: 'not-admin' }
+  | { kind: 'not-ready' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[] };
+
+export function AdminView() {
+  const [tab, setTab] = useState<Tab>('overview');
+  const [state, setState] = useState<State>({ kind: 'loading' });
+  const [me, setMe] = useState<string>();
+  const [note, setNote] = useState('');
+
+  const load = useCallback(async () => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return setState({ kind: 'signed-out' });
+    setMe(data.session.user.id);
+    try {
+      const [overview, users, posts, clubs, log] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog()]);
+      setState({ kind: 'ready', overview, users, posts, clubs, log });
+    } catch (e) {
+      if (e instanceof NotAdmin) setState({ kind: 'not-admin' });
+      else if (e instanceof AdminNotReady) setState({ kind: 'not-ready' });
+      else setState({ kind: 'error', message: (e as Error).message });
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const act = useCallback(
+    async (f: () => Promise<void>) => {
+      setNote('');
+      try {
+        await f();
+        setNote('Done.');
+      } catch (e) {
+        setNote(`Couldn’t do that: ${(e as Error).message}`);
+      }
+      await load();
+    },
+    [load],
+  );
+
+  if (state.kind === 'loading') return <Frame><p className="muted">Loading…</p></Frame>;
+  if (state.kind === 'signed-out')
+    return <Frame><section className="panel"><h1>Sign in first</h1><p>Sign in to Stacks with your admin account, then come back to this page.</p><a className="btn primary" href={location.pathname}>Go to Stacks</a></section></Frame>;
+  if (state.kind === 'not-admin')
+    return <Frame><section className="panel"><h1>Admins only</h1><p className="muted">This page is only for the people who run Stacks.</p></section></Frame>;
+  if (state.kind === 'not-ready')
+    return <Frame><section className="panel"><h1>Not set up yet</h1><p>Run <code>supabase/13-admin.sql</code> in the Supabase SQL Editor, then add yourself as an admin with the line at the top of that file.</p></section></Frame>;
+  if (state.kind === 'error')
+    return <Frame><section className="panel"><h1>Something went wrong</h1><p className="muted">{state.message}</p><button className="btn" onClick={() => void load()}>Try again</button></section></Frame>;
+
+  return (
+    <Frame>
+      <div className="admin-head">
+        <h1>Admin</h1>
+        <button className="btn ghost small-btn" onClick={() => void load()}>Refresh</button>
+      </div>
+      <nav className="seg admin-tabs" aria-label="Admin sections">
+        {TABS.map((t) => (
+          <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {note && <p className="admin-note" role="status">{note}</p>}
+      {tab === 'overview' && <OverviewTab o={state.overview} />}
+      {tab === 'users' && <UsersTab users={state.users} me={me} act={act} />}
+      {tab === 'posts' && <PostsTab posts={state.posts} act={act} />}
+      {tab === 'clubs' && <ClubsTab clubs={state.clubs} act={act} />}
+      {tab === 'log' && <LogTab log={state.log} />}
+    </Frame>
+  );
+}

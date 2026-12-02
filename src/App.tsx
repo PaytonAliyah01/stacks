@@ -17,6 +17,8 @@ import { HomeView, type HomeTarget } from './components/HomeView';
 import { GroupedTabs } from './components/GroupedTabs';
 import { ShareDialog } from './components/ShareDialog';
 import { SharedShelf } from './components/SharedShelf';
+import { AdminView } from './components/AdminView';
+import { amAdmin } from './lib/admin';
 import { tokenFromHash } from './lib/share';
 import { NotificationBell } from './components/NotificationBell';
 import { gatherNotifications, type NotifTarget } from './lib/notifications';
@@ -213,12 +215,19 @@ const year = (b: Book) => b.publishedDate?.match(/\d{4}/)?.[0] ?? '';
 /** A shared shelf link (#shelf/…) opens just that page; everything else is the app. */
 export default function App() {
   const [token, setToken] = useState(() => tokenFromHash());
+  const [admin, setAdmin] = useState(() => location.hash === '#admin');
   useEffect(() => {
-    const on = () => setToken(tokenFromHash());
+    const on = () => {
+      setToken(tokenFromHash());
+      setAdmin(location.hash === '#admin');
+    };
     window.addEventListener('hashchange', on);
     return () => window.removeEventListener('hashchange', on);
   }, []);
-  return token ? <SharedShelf key={token} token={token} /> : <StacksApp />;
+  if (token) return <SharedShelf key={token} token={token} />;
+  // The page checks with the server that you're an admin before showing anything.
+  if (admin) return <AdminView />;
+  return <StacksApp />;
 }
 
 function ownedMessage(toWishlist: boolean, copies: number): string | undefined {
@@ -372,6 +381,7 @@ function StacksApp() {
   const [editingCase, setEditingCase] = useState<{ bc: Bookcase; isNew: boolean } | null>(null);
   const [searchFor, setSearchFor] = useState<ScanItem | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [discogsOpen, setDiscogsOpen] = useState(false);
   const [readingTab, setReadingTab] = useState<ReadingTab>(() => pick(READING_TABS, savedPlace.reading, 'overview'));
@@ -523,6 +533,16 @@ function StacksApp() {
       clearInterval(every);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onFocus);
+    };
+  }, [user]);
+
+  // Show the Admin menu item only to admins (the server checks again on the page itself).
+  useEffect(() => {
+    let live = true;
+    if (user) void amAdmin().then((yes) => live && setIsAdmin(yes));
+    else setIsAdmin(false);
+    return () => {
+      live = false;
     };
   }, [user]);
 
@@ -1859,6 +1879,11 @@ function StacksApp() {
           <button onClick={() => { closeMenu(); if (user) setShareOpen(true); else openAccount('signin'); }}>
             Share my shelves…
           </button>
+          {isAdmin && (
+            <button onClick={() => { closeMenu(); location.hash = 'admin'; }}>
+              Admin
+            </button>
+          )}
           <hr className="menu-sep" />
           <button onClick={() => { closeMenu(); downloadBackup(); }}>
             Download backup (.json)
