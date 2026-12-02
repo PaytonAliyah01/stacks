@@ -45,7 +45,7 @@ export function UpdateBanner() {
       {state.kind === 'ready' ? (
         <button className="btn primary small-btn" onClick={() => void applyUpdate(state.path)}>Update now</button>
       ) : (
-        <a className="btn primary small-btn" href={APK_URL}>Download</a>
+        <a className="btn primary small-btn" href={APK_URL} target="_blank" rel="noopener noreferrer">Download</a>
       )}
       <button className="icon-btn announcement-close" onClick={() => setClosed(true)} aria-label="Not now">×</button>
     </aside>

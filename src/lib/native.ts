@@ -3,7 +3,10 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 /** True inside the Android app; false on the website. */
 export const isApp = Capacitor.isNativePlatform();
 
-/** Where the Android app can be downloaded (the newest APK on GitHub). */
+/**
+ * Where the Android app can be downloaded (the newest APK on GitHub). Open it in a new
+ * tab: a home-screen web app or the app itself can't download files in its own window.
+ */
 export const APK_URL = 'https://github.com/PaytonAliyah01/stacks/releases/latest/download/Stacks.apk';
 
 /**
