@@ -1634,3 +1634,18 @@ output.account-info {
 .admin-health.down { border-left: 4px solid var(--bad); }
 .admin-health.warn { border-left: 4px solid #c48a1a; }
 .admin-emails { width: 100%; font-size: 0.85rem; }
+
+/* ---------- phone status bar and gesture bar ----------
+   In the Android app (and an iPhone home-screen app) the page runs under the
+   status bar and the gesture bar. These keep content clear of both; on a normal
+   browser tab the insets are 0, so nothing changes. */
+.topbar { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
+.welcome-top { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
+.layout { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 640px) {
+  .topbar { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+  .layout { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
+}
+.drawer { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+.shared-overlay { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
