@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from './ProfileEditor';
 import { AnnouncementView } from './AnnouncementBanner';
+import { reasonLabel } from '../lib/reports';
 import {
   AdminNotReady,
   NotAdmin,
@@ -11,6 +12,8 @@ import {
   adminLog,
   adminOverview,
   adminPosts,
+  adminReports,
+  closeReports,
   adminUsers,
   announce,
   clearAnnouncement,
@@ -29,12 +32,14 @@ import {
   type AdminPost,
   type AdminUser,
   type Announcement,
+  type ReportedThing,
   type AnnouncementTone,
 } from '../lib/admin';
 
-type Tab = 'overview' | 'users' | 'posts' | 'clubs' | 'announce' | 'log';
+type Tab = 'overview' | 'reports' | 'users' | 'posts' | 'clubs' | 'announce' | 'log';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
+  { id: 'reports', label: 'Reports' },
   { id: 'users', label: 'Users' },
   { id: 'posts', label: 'Feed posts' },
   { id: 'clubs', label: 'Clubs' },
@@ -309,6 +314,68 @@ function AnnounceTab({ current, act }: Readonly<{ current: Announcement | null; 
   );
 }
 
+const KIND_WORD = { post: 'Feed post', profile: 'Profile', club: 'Club' } as const;
+
+function ReportCard({ r, act }: Readonly<{ r: ReportedThing; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const open = r.reports.some((x) => x.status === 'open');
+  const owner = r.owner_username ? `@${r.owner_username}` : 'someone';
+  const done = (f?: () => Promise<void>) => act(async () => {
+    if (f) await f();
+    await closeReports(r.kind, r.target, f ? 'resolved' : 'dismissed');
+  });
+  return (
+    <li className={`admin-report ${open ? 'open' : ''}`}>
+      <div className="admin-report-head">
+        <span className="admin-badge">{KIND_WORD[r.kind]}</span>
+        <strong>{r.summary || '(gone)'}</strong>
+        <span className="muted small">
+          by {r.owner_username ? <a href={`${location.pathname}#@${r.owner_username}`}>{owner}</a> : owner}
+        </span>
+        {r.reports.length > 1 && <span className="admin-badge bad">{r.reports.length} reports</span>}
+        {!r.still_there && <span className="admin-badge quiet">Already removed</span>}
+      </div>
+      {r.detail && <p className="admin-bio">{r.detail}</p>}
+      <ul className="admin-report-list">
+        {r.reports.map((x) => (
+          <li key={x.id}>
+            <strong>{reasonLabel(x.reason)}</strong>
+            <span className="muted small"> · @{x.by ?? 'deleted account'} · {date(x.at)}{x.status === 'open' ? '' : ` · ${x.status}`}</span>
+            {x.note && <div className="small">“{x.note}”</div>}
+          </li>
+        ))}
+      </ul>
+      {open && (
+        <div className="admin-actions">
+          {r.still_there && r.kind === 'post' && <Confirm label="Remove post" sure="Remove the post and close these reports?" danger onYes={() => done(() => removePost(r.target))} />}
+          {r.still_there && r.kind === 'club' && <Confirm label="Remove club" sure="Remove the club for everyone and close these reports?" danger onYes={() => done(() => removeClub(r.target))} />}
+          {r.still_there && r.kind === 'profile' && <Confirm label="Clear name, bio and picture" sure="Clear their profile and close these reports?" onYes={() => done(() => resetProfile(r.target))} />}
+          {r.owner_id && <Confirm label={`Suspend ${owner} 7 days`} sure="Suspend them for 7 days and close these reports?" danger onYes={() => done(() => suspendUser(r.owner_id!, 7))} />}
+          {!r.still_there && <Confirm label="Mark as handled" sure="Close these reports?" onYes={() => done(async () => undefined)} />}
+          <Confirm label="Nothing wrong, dismiss" sure="Dismiss these reports?" onYes={() => done()} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ReportsTab({ reports, act }: Readonly<{ reports: ReportedThing[] | null; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const [all, setAll] = useState<ReportedThing[] | null>();
+  if (reports === null)
+    return <p className="muted">Reports aren’t set up yet. Run <code>supabase/15-reports.sql</code> in the Supabase SQL Editor.</p>;
+  const shown = all ?? reports;
+  return (
+    <>
+      <div className="admin-toolbar">
+        <p className="muted small">{all ? 'Every report, newest first.' : reports.length ? `${reports.length} thing${reports.length === 1 ? '' : 's'} waiting for you.` : 'Nothing waiting. People can report posts, profiles and clubs from the app.'}</p>
+        <button className="link small" onClick={async () => setAll(all ? undefined : await adminReports('all'))}>{all ? 'Show only open' : 'Show handled ones too'}</button>
+      </div>
+      <ul className="admin-list">
+        {shown.map((r) => <ReportCard key={`${r.kind}:${r.target}`} r={r} act={async (f) => { await act(f); if (all) setAll(await adminReports('all')); }} />)}
+      </ul>
+    </>
+  );
+}
+
 function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
   if (!log.length) return <p className="muted">Nothing changed yet. Everything you do here is listed.</p>;
   return (
@@ -370,7 +437,7 @@ type State =
   | { kind: 'not-admin' }
   | { kind: 'not-ready' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[]; announcement: Announcement | null };
+  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[]; announcement: Announcement | null; reports: ReportedThing[] | null };
 
 export function AdminView() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -383,8 +450,8 @@ export function AdminView() {
     if (!data.session) return setState({ kind: 'signed-out' });
     setMe(data.session.user.id);
     try {
-      const [overview, users, posts, clubs, log, announcement] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog(), currentAnnouncement()]);
-      setState({ kind: 'ready', overview, users, posts, clubs, log, announcement });
+      const [overview, users, posts, clubs, log, announcement, reports] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog(), currentAnnouncement(), adminReports()]);
+      setState({ kind: 'ready', overview, users, posts, clubs, log, announcement, reports });
     } catch (e) {
       if (e instanceof NotAdmin) setState({ kind: 'not-admin' });
       else if (e instanceof AdminNotReady) setState({ kind: 'not-ready' });
@@ -434,11 +501,13 @@ export function AdminView() {
         {TABS.map((t) => (
           <button key={t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
             {t.label}
+            {t.id === 'reports' && !!state.reports?.length && <span className="tab-badge">{state.reports.length}</span>}
           </button>
         ))}
       </nav>
       {note && <output className="admin-note">{note}</output>}
       {tab === 'overview' && <OverviewTab o={state.overview} />}
+      {tab === 'reports' && <ReportsTab reports={state.reports} act={act} />}
       {tab === 'users' && <UsersTab users={state.users} me={me} act={act} />}
       {tab === 'posts' && <PostsTab posts={state.posts} act={act} />}
       {tab === 'clubs' && <ClubsTab clubs={state.clubs} act={act} />}

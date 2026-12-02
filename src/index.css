@@ -1597,3 +1597,20 @@ output.account-info {
 .admin-login h1 { margin: 0; }
 .admin-login form { display: flex; flex-direction: column; gap: 12px; }
 .admin-login label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.account-delete-link { align-self: flex-start; margin-top: 4px; }
+.account-delete { border-color: var(--bad); }
+
+/* Reporting a post, profile or club */
+.report-form { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); flex-basis: 100%; text-align: left; }
+.report-form fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.report-form legend { font-weight: 600; margin-bottom: 4px; padding: 0; }
+.report-form p { margin: 0; }
+.report-reason { display: flex; gap: 8px; align-items: center; font-size: 0.9rem; }
+.report-reason input { width: auto; }
+.report-done { flex-basis: 100%; }
+.post-actions:has(.report-form), .profile-actions:has(.report-form), .buddy-actions:has(.report-form) { flex-wrap: wrap; }
+.admin-report { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; overflow-wrap: anywhere; }
+.admin-report.open { border-left: 4px solid var(--bad); }
+.admin-report-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.admin-report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
+.admin-toolbar p { margin: 0; flex: 1 1 200px; }

@@ -241,6 +241,10 @@ Friends → **+ Find people** (on every Friends page) searches by part of a name
 
 `#admin` is for whoever runs Stacks. It has its own sign-in with a separate admin account (username `admin`), kept apart from the app's sign-in, so it never touches your normal account. **Overview** shows accounts, sign-ups and activity in the last week and month, total books, records, posts, friendships and clubs, and a 30-day sign-up chart. **Users** lists every account with email, join date, last sign-in and library size, with search and sorting. You can clear someone's profile name, bio and picture, suspend them for 7 days or until lifted (this signs them out), or delete their account after typing their name. **Feed posts** and **Clubs** let you remove a post or a club. **Announcement** puts a short banner (with an optional link) at the top of the app for everyone, until each person closes it or you take it down. **Log** lists everything done here.
 
+**Reports:** a quiet **Report** link on other people's feed posts, profiles and clubs lets anyone signed in flag something (rude, inappropriate, spam or other, plus an optional note). The person reported is never told who reported them. Reports for the same thing are grouped in the admin page's **Reports** tab (with a count badge), where you can remove the post or club, clear the profile, suspend the owner for 7 days, or dismiss it. Uses `supabase/15-reports.sql` (after 13).
+
+**Deleting your own account:** Account → **Delete my account…** (type "delete" to confirm) removes the account and everything tied to it on the server, and either clears this device or keeps the library here without an account. Uses `supabase/14-delete-account.sql`. Admin accounts can't delete themselves this way.
+
 Every admin action is a database function that first checks the caller is in `public.admins`, so opening `#admin` on another account just shows "Admins only". Uses `supabase/13-admin.sql`; then follow the steps at the top of that file to create the `admin` account in the Supabase dashboard and mark it as admin.
 
 
