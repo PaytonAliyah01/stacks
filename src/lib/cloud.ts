@@ -11,9 +11,9 @@ import { loadStyluses, saveStyluses } from './stylus';
  * (user_id, store, id, data, deleted, updated_at). Row level security means
  * each person only ever sees their own rows.
  */
-const SUPABASE_URL = 'https://axctweotsncvgypaappd.supabase.co';
+export const SUPABASE_URL = 'https://axctweotsncvgypaappd.supabase.co';
 // The publishable key is meant to be public; the table's security rules do the protecting.
-const SUPABASE_KEY = 'sb_publishable_szTGXlMOFqlwFaLA_BHUpA_rrkGzRoE';
+export const SUPABASE_KEY = 'sb_publishable_szTGXlMOFqlwFaLA_BHUpA_rrkGzRoE';
 export const SITE_URL = 'https://paytonaliyah01.github.io/stacks/';
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
