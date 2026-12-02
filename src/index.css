@@ -1576,6 +1576,5 @@ output.account-info {
 .admin-confirm { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 0.85rem; }
 .admin-delete { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--bad); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
 .admin-delete p { margin: 0; font-size: 0.88rem; }
-.admin-note { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
+.admin-note { display: block; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
-.admin-note { display: block; }
