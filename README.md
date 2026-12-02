@@ -237,3 +237,13 @@ More → **Share my shelves…** makes a secret link anyone can open, even witho
 
 Friends → **+ Find people** (on every Friends page) searches by part of a name or username. People whose profile is visible to friends or everyone show up as you'd expect; a private profile only shows up when you type its exact username. "People you may know" lists friends of your friends with how many friends you share. Opening someone's profile link always shows their name and an **Add friend** button, even when their profile is private (signed-out visitors are asked to sign in first). Uses `supabase/12-find-people.sql`; until it's run, search falls back to exact usernames.
 
+
+## Android app
+
+The Android app is the same Stacks, wrapped with [Capacitor](https://capacitorjs.com/) (`capacitor.config.ts`, `android/`). The website keeps working exactly as before for everyone else; both use the same accounts and the same synced library.
+
+- **Download:** [Stacks.apk](https://github.com/PaytonAliyah01/stacks/releases/latest/download/Stacks.apk) (always the newest). Open it on the phone and allow installs from your browser when Android asks. To update, install a newer APK over the old one.
+- **How it's built:** `.github/workflows/android.yml` builds the website (`npm run build`), copies it into the Android project (`npx cap sync android`), builds a signed APK with Gradle and publishes it as a GitHub release on every push to `main`. Pull requests build it too, as a check.
+- **Signing:** every APK must be signed with the same key or Android refuses the update. The key is the repository secret `ANDROID_KEYSTORE_BASE64` (a PKCS12 keystore, alias `stacks`, base64-encoded). Without it the workflow still builds but doesn't publish. Losing the key means everyone has to uninstall and reinstall once.
+- **What's different inside the app** (`src/lib/native.ts`): Google Books requests go from the phone itself with the website as referrer, because the shared key only accepts the website; backups, spreadsheets and pictures open Android's share sheet instead of downloading; shelf links point at the website; Last.fm is connected through the browser.
+- **Building it yourself:** Node 24, JDK 21 and the Android SDK, then `npm run build && npx cap sync android && cd android && ./gradlew assembleDebug`.

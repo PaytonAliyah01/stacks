@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { FORMAT_LABELS, KIND_LABELS, STATUS_LABELS, guessCurrency, type BookNote, type Spin, type BookSeries, type Challenge, type ReadStatus, type Reading, isMusic, kindOf, type ItemKind, type Book, type BookFormat, type BookMetadata, type Bookcase } from './types';
 import { formatIsbn13, parseScan } from './lib/isbn';
 import { fetchDiscogsRelease, fetchSeries, fetchSubjects, findAlbumCover, fetchTrackList, hasDiscogsAccess, checkSiteDiscogs, fetchMarketPrices, discogsIdForBarcode, lookupBarcode, lookupIsbn, type SearchHit } from './lib/lookup';
+import { APK_URL, isApp } from './lib/native';
 import { downloadFile, makeBackup, newId, parseBackup, store, toCsv } from './lib/storage';
 import { digitOf, useBarcodeScanner } from './lib/useBarcodeScanner';
 import { AccountDialog, syncLabel } from './components/AccountDialog';
@@ -1869,6 +1870,12 @@ function StacksApp() {
           <button onClick={() => { closeMenu(); importRef.current?.click(); }}>Restore from backup…</button>
           <button onClick={() => { closeMenu(); setImportOpen(true); }}>Import from Goodreads or StoryGraph…</button>
           <button onClick={() => { closeMenu(); setDiscogsOpen(true); }}>Import from Discogs…</button>
+          {isApp ? null : (
+            <>
+              <hr className="menu-sep" />
+              <button onClick={() => { closeMenu(); location.href = APK_URL; }}>Get the Android app</button>
+            </>
+          )}
         </div>
       </details>
       <input

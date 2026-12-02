@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isApp } from '../lib/native';
 import { lastfmAuthUrl, lastfmStatus, pendingScrobbles, scrobblingOn, setScrobblingOn, unlinkLastfm } from '../lib/lastfm';
 
 interface Props {
@@ -102,7 +103,11 @@ export function LastfmPanel({ signedIn, onSignIn, tick }: Readonly<Props>) {
         </div>
       ) : null}
 {signedIn && !error && status && !status.username ? <p className="lastfm-row">
-          <span className="muted small">Not connected yet. Last.fm asks you to allow Stacks, then sends you back here.</span>
+          <span className="muted small">
+            {isApp
+              ? 'Not connected yet. This opens your browser: allow Stacks on Last.fm there, with the same Stacks account signed in, then come back here.'
+              : 'Not connected yet. Last.fm asks you to allow Stacks, then sends you back here.'}
+          </span>
           <a className="btn primary small-btn" href={lastfmAuthUrl(status.apiKey)}>Connect Last.fm</a>
         </p> : null}
     </section>

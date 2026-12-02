@@ -1,6 +1,7 @@
 import { openDB, type IDBPDatabase } from 'idb';
 import { SCHEMA_VERSION, type Book, type BookNote, type Bookcase, type Challenge, type Reading, type Spin } from '../types';
 import { without } from './omit';
+import { isApp, shareFileFromApp } from './native';
 
 /**
  * Everything the app needs from storage. The browser (IndexedDB) version is
@@ -357,6 +358,12 @@ export function toCsv(books: Book[], placeLabel: (b: Book) => string = () => '')
 }
 
 export function downloadFile(name: string, text: string, type: string) {
+  if (isApp) {
+    shareFileFromApp(name, new Blob([text], { type })).catch(() => {
+      /* closed the share sheet */
+    });
+    return;
+  }
   const url = URL.createObjectURL(new Blob([text], { type }));
   const a = document.createElement('a');
   a.href = url;
