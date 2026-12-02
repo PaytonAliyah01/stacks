@@ -83,8 +83,6 @@ async function tidy(newest: string) {
   } catch {
     return; // nothing downloaded yet
   }
-  for (const name of names) {
-    if (name === newest || name === BUILD_ID) continue;
-    await Filesystem.rmdir({ path: `${DIR}/${name}`, directory: Directory.Data, recursive: true }).catch(() => undefined);
-  }
+  const old = names.filter((name) => name !== newest && name !== BUILD_ID);
+  await Promise.all(old.map((name) => Filesystem.rmdir({ path: `${DIR}/${name}`, directory: Directory.Data, recursive: true }).catch(() => undefined)));
 }
