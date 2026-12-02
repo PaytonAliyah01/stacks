@@ -2,9 +2,16 @@
 -- Admin page (#admin). Only accounts listed in public.admins can use any of
 -- these functions; everyone else gets "not allowed", whatever the page shows.
 --
--- After running this file, make yourself the admin by running this one line
--- with the email you sign in to Stacks with:
---   insert into public.admins (user_id) select id from auth.users where email = 'you@example.com' on conflict do nothing;
+-- The admin is its own account (username "admin"), not your normal Stacks account.
+-- After running this file:
+--   1. Supabase dashboard → Authentication → Users → Add user → Create new user.
+--      Email: admin@stacks-admin.example   Password: one you choose
+--      Tick "Auto Confirm User". (That address never receives mail; it only
+--      lets the admin page sign in with the username "admin".)
+--   2. Run this line here in the SQL Editor:
+--        insert into public.admins (user_id) select id from auth.users where email = 'admin@stacks-admin.example' on conflict do nothing;
+--   3. Open the site with #admin on the end and sign in as admin.
+-- To change the password later: Authentication → Users → that user → Send/Reset or update password.
 
 create table if not exists public.admins (
   user_id uuid primary key references auth.users on delete cascade,
@@ -51,10 +58,10 @@ returns jsonb language plpgsql stable security definer set search_path = public,
 begin
   perform public.admin_check();
   return jsonb_build_object(
-    'users', (select count(*) from auth.users),
-    'new_7d', (select count(*) from auth.users where created_at > now() - interval '7 days'),
-    'new_30d', (select count(*) from auth.users where created_at > now() - interval '30 days'),
-    'active_7d', (select count(*) from auth.users where last_sign_in_at > now() - interval '7 days'),
+    'users', (select count(*) from auth.users where id not in (select user_id from public.admins)),
+    'new_7d', (select count(*) from auth.users where created_at > now() - interval '7 days' and id not in (select user_id from public.admins)),
+    'new_30d', (select count(*) from auth.users where created_at > now() - interval '30 days' and id not in (select user_id from public.admins)),
+    'active_7d', (select count(*) from auth.users where last_sign_in_at > now() - interval '7 days' and id not in (select user_id from public.admins)),
     'active_sync_7d', (select count(distinct user_id) from public.items where updated_at > now() - interval '7 days'),
     'profiles', (select count(*) from public.profiles),
     'books', (select count(*) from public.items where store = 'books' and not deleted and coalesce(data->>'kind', 'book') = 'book'),

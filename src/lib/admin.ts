@@ -1,10 +1,38 @@
-import { supabase } from './cloud';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { SUPABASE_KEY, SUPABASE_URL, supabase } from './cloud';
 
 /**
  * Admin page (#admin). Every call here goes through a database function that
  * checks you are listed in public.admins (supabase/13-admin.sql), so the page
  * being reachable by URL doesn't let anyone else see or change anything.
+ *
+ * The admin page signs in on its own, with a separate admin account, and keeps
+ * that sign-in apart from the app's (its own storage key), so using it never
+ * signs you out of your normal Stacks account or the other way round.
  */
+
+/** Typing just "admin" signs in as this address; the account is made in the Supabase dashboard. */
+export const ADMIN_EMAIL_DOMAIN = 'stacks-admin.example';
+export const adminEmail = (name: string) => {
+  const n = name.trim().toLowerCase();
+  return n.includes('@') ? n : `${n}@${ADMIN_EMAIL_DOMAIN}`;
+};
+
+let client: SupabaseClient | undefined;
+export function adminDb(): SupabaseClient {
+  client ??= createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'stacks.admin.auth' },
+  });
+  return client;
+}
+
+export async function adminSignIn(name: string, password: string) {
+  const { error } = await adminDb().auth.signInWithPassword({ email: adminEmail(name), password });
+  if (error) throw new Error(/invalid login/i.test(error.message) ? 'That username and password don’t match.' : error.message);
+}
+export const adminSignOut = async () => {
+  await adminDb().auth.signOut();
+};
 
 export interface AdminOverview {
   users: number;
@@ -88,15 +116,9 @@ function check(error: PgError) {
 }
 
 async function call<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(fn, args);
+  const { data, error } = await adminDb().rpc(fn, args);
   check(error);
   return data as T;
-}
-
-/** Quietly false when the server isn't set up or you're signed out. */
-export async function amAdmin(): Promise<boolean> {
-  const { data, error } = await supabase.rpc('is_admin');
-  return !error && data === true;
 }
 
 export const adminOverview = () => call<AdminOverview>('admin_overview');

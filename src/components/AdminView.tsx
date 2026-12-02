@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { supabase } from '../lib/cloud';
 import { Avatar } from './ProfileEditor';
 import { AnnouncementView } from './AnnouncementBanner';
 import {
   AdminNotReady,
   NotAdmin,
   adminClubs,
+  adminDb,
+  adminSignIn,
+  adminSignOut,
   adminLog,
   adminOverview,
   adminPosts,
@@ -43,7 +45,7 @@ const TABS: { id: Tab; label: string }[] = [
 const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 const POST_WORDS: Record<string, string> = { started: 'started', finished: 'finished', dnf: 'stopped reading', rated: 'rated', spin: 'played', added: 'added' };
 
-function Frame({ children }: Readonly<{ children: React.ReactNode }>) {
+function Frame({ children, onSignOut }: Readonly<{ children: React.ReactNode; onSignOut?: () => void }>) {
   const home = location.pathname;
   return (
     <div className="shared-page admin-page">
@@ -52,7 +54,10 @@ function Frame({ children }: Readonly<{ children: React.ReactNode }>) {
           <span className="brand-mark" aria-hidden="true"><i /><i /><i /><i /></span>
           <span className="brand-name">Stacks admin</span>
         </a>
-        <a className="btn ghost" href={home}>Back to Stacks</a>
+        <span className="admin-top-actions">
+          {onSignOut && <button className="btn ghost" onClick={onSignOut}>Sign out</button>}
+          <a className="btn ghost" href={home}>Back to Stacks</a>
+        </span>
       </header>
       <main className="shared-main">{children}</main>
     </div>
@@ -148,7 +153,7 @@ function UserRow({ u, me, act }: Readonly<{ u: AdminUser; me?: string; act: (f: 
           {u.visibility ? ` · Profile: ${u.visibility}` : ''}
         </div>
         {u.bio && <p className="admin-bio">{u.bio}</p>}
-        {!self && (
+        {!self && !u.is_admin && (
           <div className="admin-actions">
             {(u.bio || u.display_name || u.avatar_url) && (
               <Confirm label="Clear name, bio and picture" sure="Clear what they show on their profile?" onYes={() => act(() => resetProfile(u.id))} />
@@ -320,6 +325,45 @@ function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
   );
 }
 
+function AdminLogin({ onDone }: Readonly<{ onDone: () => void }>) {
+  const [name, setName] = useState('admin');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  return (
+    <section className="panel admin-login">
+      <h1>Admin sign-in</h1>
+      <p className="muted small">This is separate from your Stacks account, which stays signed in as it is.</p>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError('');
+          try {
+            await adminSignIn(name, password);
+            onDone();
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <label>
+          <span>Username</span>
+          <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} />
+        </label>
+        <label>
+          <span>Password</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+        </label>
+        {error && <p className="danger-text small">{error}</p>}
+        <div><button className="btn primary" type="submit" disabled={busy || !name.trim() || !password}>{busy ? 'Signing in…' : 'Sign in'}</button></div>
+      </form>
+    </section>
+  );
+}
+
 type State =
   | { kind: 'loading' }
   | { kind: 'signed-out' }
@@ -335,7 +379,7 @@ export function AdminView() {
   const [note, setNote] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.auth.getSession();
+    const { data } = await adminDb().auth.getSession();
     if (!data.session) return setState({ kind: 'signed-out' });
     setMe(data.session.user.id);
     try {
@@ -367,17 +411,21 @@ export function AdminView() {
   );
 
   if (state.kind === 'loading') return <Frame><p className="muted">Loading…</p></Frame>;
+  const signOut = async () => {
+    await adminSignOut();
+    setState({ kind: 'signed-out' });
+  };
   if (state.kind === 'signed-out')
-    return <Frame><section className="panel"><h1>Sign in first</h1><p>Sign in to Stacks with your admin account, then come back to this page.</p><a className="btn primary" href={location.pathname}>Go to Stacks</a></section></Frame>;
+    return <Frame><AdminLogin onDone={() => { setState({ kind: 'loading' }); void load(); }} /></Frame>;
   if (state.kind === 'not-admin')
-    return <Frame><section className="panel"><h1>Admins only</h1><p className="muted">This page is only for the people who run Stacks.</p></section></Frame>;
+    return <Frame onSignOut={signOut}><section className="panel"><h1>Admins only</h1><p className="muted">This page is only for the people who run Stacks.</p></section></Frame>;
   if (state.kind === 'not-ready')
-    return <Frame><section className="panel"><h1>Not set up yet</h1><p>Run <code>supabase/13-admin.sql</code> in the Supabase SQL Editor, then add yourself as an admin with the line at the top of that file.</p></section></Frame>;
+    return <Frame onSignOut={signOut}><section className="panel"><h1>Not set up yet</h1><p>Run <code>supabase/13-admin.sql</code> in the Supabase SQL Editor and follow the steps at the top of that file.</p></section></Frame>;
   if (state.kind === 'error')
-    return <Frame><section className="panel"><h1>Something went wrong</h1><p className="muted">{state.message}</p><button className="btn" onClick={() => void load()}>Try again</button></section></Frame>;
+    return <Frame onSignOut={signOut}><section className="panel"><h1>Something went wrong</h1><p className="muted">{state.message}</p><button className="btn" onClick={() => void load()}>Try again</button></section></Frame>;
 
   return (
-    <Frame>
+    <Frame onSignOut={signOut}>
       <div className="admin-head">
         <h1>Admin</h1>
         <button className="btn ghost small-btn" onClick={() => void load()}>Refresh</button>

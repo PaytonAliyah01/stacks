@@ -19,7 +19,6 @@ import { ShareDialog } from './components/ShareDialog';
 import { SharedShelf } from './components/SharedShelf';
 import { AdminView } from './components/AdminView';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
-import { amAdmin } from './lib/admin';
 import { tokenFromHash } from './lib/share';
 import { NotificationBell } from './components/NotificationBell';
 import { gatherNotifications, type NotifTarget } from './lib/notifications';
@@ -382,7 +381,6 @@ function StacksApp() {
   const [editingCase, setEditingCase] = useState<{ bc: Bookcase; isNew: boolean } | null>(null);
   const [searchFor, setSearchFor] = useState<ScanItem | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [discogsOpen, setDiscogsOpen] = useState(false);
   const [readingTab, setReadingTab] = useState<ReadingTab>(() => pick(READING_TABS, savedPlace.reading, 'overview'));
@@ -534,16 +532,6 @@ function StacksApp() {
       clearInterval(every);
       window.removeEventListener('focus', onFocus);
       window.removeEventListener('online', onFocus);
-    };
-  }, [user]);
-
-  // Show the Admin menu item only to admins (the server checks again on the page itself).
-  useEffect(() => {
-    let live = true;
-    if (user) void amAdmin().then((yes) => live && setIsAdmin(yes));
-    else setIsAdmin(false);
-    return () => {
-      live = false;
     };
   }, [user]);
 
@@ -1880,11 +1868,6 @@ function StacksApp() {
           <button onClick={() => { closeMenu(); if (user) setShareOpen(true); else openAccount('signin'); }}>
             Share my shelves…
           </button>
-          {isAdmin && (
-            <button onClick={() => { closeMenu(); location.hash = 'admin'; }}>
-              Admin
-            </button>
-          )}
           <hr className="menu-sep" />
           <button onClick={() => { closeMenu(); downloadBackup(); }}>
             Download backup (.json)
