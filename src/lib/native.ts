@@ -26,7 +26,7 @@ export async function appGetJson(url: string, referer: string, timeout: number):
 function toBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader();
-    r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ''));
+    r.onload = () => resolve(typeof r.result === 'string' ? r.result.replace(/^data:[^,]*,/, '') : '');
     r.onerror = () => reject(r.error ?? new Error('Could not read the file'));
     r.readAsDataURL(blob);
   });

@@ -22,6 +22,9 @@ jobs:
       contents: write # to publish the APK as a release on main
     steps:
       - uses: actions/checkout@v4
+        with:
+          # On a pull request, check out the branch itself so updated lockfiles can be pushed back to it.
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 24 # the Capacitor CLI needs Node 24
@@ -36,7 +39,7 @@ jobs:
         env:
           VITE_GOOGLE_BOOKS_KEY: ${{ vars.GOOGLE_BOOKS_KEY }}
       - name: Copy the website build into the Android project
-        run: npx cap sync android
+        run: npm run android:sync
 
       # The signing key is one repository secret, ANDROID_KEYSTORE_BASE64. Every APK has to be
       # signed with the same key, or Android won't install a new version over the old one.
@@ -64,8 +67,21 @@ jobs:
           STACKS_KEY_PASSWORD: stacks-android
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+          # Pull requests refresh the dependency lockfiles; main builds with them as they are.
+          locks=""
+          if [ "${{ github.event_name }}" = "pull_request" ]; then locks="--write-locks"; fi
+          ./gradlew --no-daemon assembleRelease $locks
           ls -l app/build/outputs/apk/release/
+
+      - name: Save updated lockfiles to the pull request
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          git add -A android/*.lockfile android/app/*.lockfile
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898599+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update Android dependency lockfiles"
+          git push
 
       - name: Name it Stacks.apk
         if: steps.key.outputs.signed == 'true'
