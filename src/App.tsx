@@ -20,6 +20,7 @@ import { ShareDialog } from './components/ShareDialog';
 import { SharedShelf } from './components/SharedShelf';
 import { AdminView } from './components/AdminView';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
+import { UpdateBanner } from './components/UpdateBanner';
 import { inviteFromUrl } from './lib/signups';
 import { tokenFromHash } from './lib/share';
 import { NotificationBell } from './components/NotificationBell';
@@ -2929,6 +2930,7 @@ function StacksApp() {
         {topActions()}
       </header>
       <AnnouncementBanner />
+      <UpdateBanner />
 
       {backupDue && backupNudge()}
 
