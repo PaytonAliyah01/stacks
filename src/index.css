@@ -67,7 +67,8 @@ p { margin: 0; }
   display: flex;
   align-items: center;
   gap: 28px;
-  padding: 14px 28px;
+  /* In the Android app (and an iPhone home-screen app) the page runs under the status bar; in a browser tab the inset is 0. */
+  padding: calc(14px + env(safe-area-inset-top, 0px)) 28px 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   position: sticky;
@@ -125,7 +126,7 @@ p { margin: 0; }
   display: grid;
   grid-template-columns: minmax(320px, 380px) minmax(0, 1fr);
   gap: 28px;
-  padding: 24px 28px 48px;
+  padding: 24px 28px calc(48px + env(safe-area-inset-bottom, 0px));
   align-items: start;
 }
 @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } .totals { display: none; } }
@@ -245,7 +246,7 @@ textarea { resize: vertical; }
 .drawer-backdrop { position: fixed; inset: 0; background: rgb(10 16 13 / 0.35); z-index: 20; display: flex; justify-content: flex-end; }
 /* The see-through area beside a drawer: clicking it closes the drawer. */
 .backdrop-close { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; padding: 0; margin: 0; background: transparent; cursor: default; }
-.drawer { position: relative; width: min(560px, 100%); height: 100%; background: var(--surface); box-shadow: var(--shadow); overflow-y: auto; animation: slide 0.2s ease-out; }
+.drawer { position: relative; width: min(560px, 100%); height: 100%; padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); background: var(--surface); box-shadow: var(--shadow); overflow-y: auto; animation: slide 0.2s ease-out; }
 @keyframes slide { from { transform: translateX(30px); opacity: 0.5; } }
 @media (prefers-reduced-motion: reduce) { .drawer { animation: none; } }
 .drawer-form { display: flex; flex-direction: column; gap: 18px; padding: 24px; min-height: 100%; }
@@ -289,7 +290,7 @@ textarea { resize: vertical; }
 
 /* ---------- toast ---------- */
 .toast {
-  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30;
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
   background: var(--ink); color: var(--paper); padding: 10px 16px; border-radius: 8px; box-shadow: var(--shadow); font-weight: 500;
 }
 
@@ -971,14 +972,14 @@ ol.most-played .record-row::before { counter-increment: mp; content: counter(mp)
 
 /* ---------- phones ---------- */
 @media (max-width: 640px) {
-  .topbar { flex-wrap: wrap; gap: 10px 12px; padding: 10px max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
+  .topbar { flex-wrap: wrap; gap: 10px 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)); }
   .brand-name { font-size: 1.25rem; }
   .topbar > .tabs { order: 3; flex-basis: 100%; }
   .topbar > .tabs button { flex: 1; padding: 7px 8px; }
   .topbar-actions { margin-left: auto; gap: 4px; }
   .topbar-actions .btn { padding: 7px 10px; }
   .menu-pop { max-width: calc(100vw - 32px); }
-  .layout { gap: 18px; padding: 16px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+  .layout { gap: 18px; padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(40px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
   .scan-panel { position: static; max-height: none; }
   .scan-list { max-height: 50vh; }
   .subtabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; min-width: 0; max-width: 100%; }
@@ -1276,7 +1277,7 @@ a.rec-title:hover { text-decoration: underline; }
 
 /* ---------- Welcome (signed out) ---------- */
 .welcome { overflow-x: clip; max-width: 1120px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left, 0px)) 48px max(20px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 56px; }
-.welcome-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; position: sticky; top: 0; z-index: 5; background: var(--paper); }
+.welcome-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(18px + env(safe-area-inset-top, 0px)) 0 18px; position: sticky; top: 0; z-index: 5; background: var(--paper); }
 .welcome-top .brand { cursor: default; }
 .welcome-top-actions { display: flex; gap: 8px; }
 .welcome-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 40px; align-items: center; padding-top: 8px; }
@@ -1511,7 +1512,7 @@ a.rec-title:hover { text-decoration: underline; }
 .shared-msg { padding: 40px 0; }
 .shared-msg h2 { font-family: var(--font-display); margin: 0 0 6px; }
 .shared-more { align-self: center; }
-.shared-overlay { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 16px; }
+.shared-overlay { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .shared-card { position: relative; background: var(--surface); color: var(--ink); border-radius: 14px; box-shadow: var(--shadow); padding: 20px; display: flex; gap: 18px; max-width: 520px; width: 100%; max-height: 90vh; overflow: auto; }
 .shared-card .cover { flex: none; width: 130px; }
 .shared-card-body { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; }
@@ -1634,18 +1635,3 @@ output.account-info {
 .admin-health.down { border-left: 4px solid var(--bad); }
 .admin-health.warn { border-left: 4px solid #c48a1a; }
 .admin-emails { width: 100%; font-size: 0.85rem; }
-
-/* ---------- phone status bar and gesture bar ----------
-   In the Android app (and an iPhone home-screen app) the page runs under the
-   status bar and the gesture bar. These keep content clear of both; on a normal
-   browser tab the insets are 0, so nothing changes. */
-.topbar { padding-top: calc(14px + env(safe-area-inset-top, 0px)); }
-.welcome-top { padding-top: calc(18px + env(safe-area-inset-top, 0px)); }
-.layout { padding-bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
-@media (max-width: 640px) {
-  .topbar { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
-  .layout { padding-bottom: calc(40px + env(safe-area-inset-bottom, 0px)); }
-}
-.drawer { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
-.shared-overlay { padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
-.toast { bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
