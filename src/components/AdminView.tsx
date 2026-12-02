@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar } from './ProfileEditor';
 import { AnnouncementView } from './AnnouncementBanner';
 import { reasonLabel } from '../lib/reports';
+import { SITE_URL } from '../lib/cloud';
 import {
   AdminNotReady,
   NotAdmin,
@@ -13,6 +14,11 @@ import {
   adminOverview,
   adminPosts,
   adminReports,
+  adminSignups,
+  createInvite,
+  disableInvite,
+  inviteUsable,
+  setSignupMode,
   closeReports,
   adminUsers,
   announce,
@@ -33,16 +39,18 @@ import {
   type AdminUser,
   type Announcement,
   type ReportedThing,
+  type SignupSettings,
   type AnnouncementTone,
 } from '../lib/admin';
 
-type Tab = 'overview' | 'reports' | 'users' | 'posts' | 'clubs' | 'announce' | 'log';
+type Tab = 'overview' | 'reports' | 'users' | 'posts' | 'clubs' | 'signups' | 'announce' | 'log';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'reports', label: 'Reports' },
   { id: 'users', label: 'Users' },
   { id: 'posts', label: 'Feed posts' },
   { id: 'clubs', label: 'Clubs' },
+  { id: 'signups', label: 'Sign-ups' },
   { id: 'announce', label: 'Announcement' },
   { id: 'log', label: 'Log' },
 ];
@@ -380,6 +388,121 @@ function ReportsTab({ reports, act }: Readonly<{ reports: ReportedThing[] | null
   );
 }
 
+const MODES = [
+  { v: 'open', label: 'Open', help: 'Anyone can make an account.' },
+  { v: 'invite', label: 'Invite only', help: 'New people need an invite code. Existing accounts are not affected.' },
+  { v: 'closed', label: 'Closed', help: 'Nobody can make a new account. Everyone else carries on as normal.' },
+] as const;
+
+function SignupsTab({ s, act }: Readonly<{ s: SignupSettings | null; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const [note, setNote] = useState('');
+  const [maxUses, setMaxUses] = useState('1');
+  const [days, setDays] = useState('30');
+  const [made, setMade] = useState('');
+  const [copied, setCopied] = useState('');
+  if (s === null)
+    return <p className="muted">Sign-up control isn’t set up yet. Run <code>supabase/16-signups.sql</code> in the Supabase SQL Editor.</p>;
+  const link = (code: string) => `${SITE_URL}?invite=${code}`;
+  const copy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(`Join me on Stacks: ${link(code)} (invite code ${code})`);
+      setCopied(code);
+    } catch {
+      setCopied('');
+    }
+  };
+  const live = s.codes.filter((c) => inviteUsable(c));
+  const old = s.codes.filter((c) => !inviteUsable(c));
+  return (
+    <div className="admin-announce">
+      <section className="panel">
+        <h2>Who can make an account</h2>
+        <fieldset className="admin-modes">
+          <legend className="sr-only">Sign-ups</legend>
+          {MODES.map((m) => (
+            <label key={m.v} className={`admin-mode ${s.mode === m.v ? 'on' : ''}`}>
+              <input type="radio" name="signup-mode" checked={s.mode === m.v} onChange={() => void act(() => setSignupMode(m.v))} />
+              <span><strong>{m.label}</strong><span className="muted small">{m.help}</span></span>
+            </label>
+          ))}
+        </fieldset>
+        {s.mode !== 'open' && <p className="muted small">Adding someone by hand in the Supabase dashboard only works while this is Open.</p>}
+      </section>
+      <section className="panel">
+        <h2>Invite codes</h2>
+        <form
+          className="admin-invite-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void act(async () => {
+              const code = await createInvite(note.trim(), Number(maxUses) || null, Number(days) || null);
+              setMade(code);
+              setNote('');
+            });
+          }}
+        >
+          <label><span>For (optional)</span><input value={note} maxLength={80} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Sam’s book club" /></label>
+          <label>
+            <span>Can be used</span>
+            <select value={maxUses} onChange={(e) => setMaxUses(e.target.value)}>
+              <option value="1">once</option>
+              <option value="5">5 times</option>
+              <option value="20">20 times</option>
+              <option value="0">any number of times</option>
+            </select>
+          </label>
+          <label>
+            <span>Stops working after</span>
+            <select value={days} onChange={(e) => setDays(e.target.value)}>
+              <option value="7">a week</option>
+              <option value="30">a month</option>
+              <option value="0">never</option>
+            </select>
+          </label>
+          <div><button className="btn primary" type="submit">Make a code</button></div>
+        </form>
+        {made && (
+          <div className="admin-made">
+            New code <code className="admin-code">{made}</code>
+            <button className="btn ghost small-btn" onClick={() => void copy(made)}>{copied === made ? 'Copied' : 'Copy invite message'}</button>
+          </div>
+        )}
+        {live.length ? (
+          <ul className="admin-list">
+            {live.map((c) => (
+              <li key={c.code} className="admin-row">
+                <div>
+                  <code className="admin-code">{c.code}</code> {c.note && <span>{c.note}</span>}
+                  <div className="muted small">
+                    Used {c.uses}{c.max_uses ? ` of ${c.max_uses}` : ''} {c.uses === 1 ? 'time' : 'times'}
+                    {c.expires_at ? ` · works until ${date(c.expires_at)}` : ' · never expires'}
+                  </div>
+                </div>
+                <span className="admin-actions">
+                  <button className="btn ghost small-btn" onClick={() => void copy(c.code)}>{copied === c.code ? 'Copied' : 'Copy invite message'}</button>
+                  <Confirm label="Turn off" sure="Stop this code working?" onYes={() => act(() => disableInvite(c.code))} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="muted">No codes in use.</p>
+        )}
+        {old.length > 0 && (
+          <details>
+            <summary className="muted small">{old.length} used up, expired or turned off</summary>
+            <ul className="admin-list admin-old-codes">
+              {old.map((c) => (
+                <li key={c.code} className="muted small"><code>{c.code}</code> {c.note} · used {c.uses}</li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </section>
+    </div>
+  );
+}
+
 function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
   if (!log.length) return <p className="muted">Nothing changed yet. Everything you do here is listed.</p>;
   return (
@@ -441,7 +564,7 @@ type State =
   | { kind: 'not-admin' }
   | { kind: 'not-ready' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[]; announcement: Announcement | null; reports: ReportedThing[] | null };
+  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[]; announcement: Announcement | null; reports: ReportedThing[] | null; signups: SignupSettings | null };
 
 export function AdminView() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -454,8 +577,8 @@ export function AdminView() {
     if (!data.session) return setState({ kind: 'signed-out' });
     setMe(data.session.user.id);
     try {
-      const [overview, users, posts, clubs, log, announcement, reports] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog(), currentAnnouncement(), adminReports()]);
-      setState({ kind: 'ready', overview, users, posts, clubs, log, announcement, reports });
+      const [overview, users, posts, clubs, log, announcement, reports, signups] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog(), currentAnnouncement(), adminReports(), adminSignups()]);
+      setState({ kind: 'ready', overview, users, posts, clubs, log, announcement, reports, signups });
     } catch (e) {
       if (e instanceof NotAdmin) setState({ kind: 'not-admin' });
       else if (e instanceof AdminNotReady) setState({ kind: 'not-ready' });
@@ -515,6 +638,7 @@ export function AdminView() {
       {tab === 'users' && <UsersTab users={state.users} me={me} act={act} />}
       {tab === 'posts' && <PostsTab posts={state.posts} act={act} />}
       {tab === 'clubs' && <ClubsTab clubs={state.clubs} act={act} />}
+      {tab === 'signups' && <SignupsTab s={state.signups} act={act} />}
       {tab === 'announce' && <AnnounceTab current={state.announcement} act={act} />}
       {tab === 'log' && <LogTab log={state.log} />}
     </Frame>

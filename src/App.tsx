@@ -20,6 +20,7 @@ import { ShareDialog } from './components/ShareDialog';
 import { SharedShelf } from './components/SharedShelf';
 import { AdminView } from './components/AdminView';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
+import { inviteFromUrl } from './lib/signups';
 import { tokenFromHash } from './lib/share';
 import { NotificationBell } from './components/NotificationBell';
 import { gatherNotifications, type NotifTarget } from './lib/notifications';
@@ -1801,6 +1802,13 @@ function StacksApp() {
     setAccountMode(mode);
     setAccountOpen(true);
   };
+  // An invite link (…?invite=CODE) opens the sign-up form with the code filled in.
+  const inviteShown = useRef(false);
+  useEffect(() => {
+    if (!authReady || user || inviteShown.current || !inviteFromUrl()) return;
+    inviteShown.current = true;
+    openAccount('signup');
+  });
   if (!user && !localOnly && !profileName) {
     if (!authReady) return <div className="app" />;
     return (

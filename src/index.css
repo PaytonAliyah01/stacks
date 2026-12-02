@@ -1614,3 +1614,15 @@ output.account-info {
 .admin-report-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .admin-report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 0.9rem; }
 .admin-toolbar p { margin: 0; flex: 1 1 200px; }
+.admin-modes { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-mode { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.admin-mode.on { border-color: var(--accent); background: var(--accent-soft); }
+.admin-mode input { width: auto; margin-top: 3px; }
+.admin-mode > span { display: flex; flex-direction: column; gap: 2px; }
+.admin-invite-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; align-items: end; }
+.admin-invite-form label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.admin-made { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); }
+.admin-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; letter-spacing: 0.08em; }
+.admin-old-codes { margin-top: 8px; gap: 4px; }
+.admin-announce .admin-mode { flex-direction: row; font-weight: 400; }
+.admin-announce .admin-invite-form { display: grid; align-items: end; }

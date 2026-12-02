@@ -226,3 +226,34 @@ export async function adminReports(which: 'open' | 'all' = 'open'): Promise<Repo
 }
 export const closeReports = (kind: ReportedThing['kind'], id: string, outcome: 'resolved' | 'dismissed') =>
   call<void>('admin_close_reports', { what: kind, thing: id, outcome });
+
+export interface InviteCode {
+  code: string;
+  note: string;
+  max_uses: number | null;
+  uses: number;
+  expires_at: string | null;
+  active: boolean;
+  created_at: string;
+}
+export interface SignupSettings {
+  mode: 'open' | 'invite' | 'closed';
+  codes: InviteCode[];
+}
+
+/** Sign-up settings; null when supabase/16-signups.sql hasn't been run. */
+export async function adminSignups(): Promise<SignupSettings | null> {
+  try {
+    return await call<SignupSettings>('admin_signups');
+  } catch (e) {
+    if (e instanceof AdminNotReady) return null;
+    throw e;
+  }
+}
+export const setSignupMode = (m: SignupSettings['mode']) => call<void>('admin_set_signup_mode', { m });
+export const createInvite = (note: string, maxUses: number | null, days: number | null) =>
+  call<string>('admin_create_invite', { note, max_uses: maxUses, days });
+export const disableInvite = (code: string) => call<void>('admin_disable_invite', { c: code });
+
+export const inviteUsable = (c: InviteCode, now = Date.now()) =>
+  c.active && (c.max_uses === null || c.uses < c.max_uses) && (!c.expires_at || new Date(c.expires_at).getTime() > now);
