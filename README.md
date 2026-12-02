@@ -245,6 +245,10 @@ Friends → **+ Find people** (on every Friends page) searches by part of a name
 
 **Sign-ups:** the admin page's **Sign-ups** tab sets who can make an account: **Open**, **Invite only** or **Closed**. Invite codes (8 characters, no look-alike letters) can be limited to 1, 5 or 20 uses and to a week or a month; **Copy invite message** copies a link like `…/stacks/?invite=CODE`, which opens the sign-up form with the code filled in. A trigger on `auth.users` enforces the setting, so it can't be skipped by calling Supabase directly; while it isn't Open, adding a user in the Supabase dashboard is refused too. Uses `supabase/16-signups.sql` (after 13).
 
+**Health:** the admin page's **Health** tab asks each service Stacks uses (the Stacks database, Google Books, Open Library, MusicBrainz, Deezer, Apple Music, and the Discogs and Last.fm Edge Functions) for one well-known book or record, and shows whether it worked, how fast, and why not (limit reached, down, not deployed, secret missing). Checks run from the admin's browser. No SQL needed.
+
+**Email users:** Stacks doesn't send email. The **Email users** tab lists the addresses of everyone, people who signed in during the last 30 days, or people who joined in the last 30 days (leaving out admin and suspended accounts), with **Copy addresses** and **Open in my email app** (Bcc), so you send from your own email.
+
 **Deleting your own account:** Account → **Delete my account…** (type "delete" to confirm) removes the account and everything tied to it on the server, and either clears this device or keeps the library here without an account. Uses `supabase/14-delete-account.sql`. Admin accounts can't delete themselves this way.
 
 Every admin action is a database function that first checks the caller is in `public.admins`, so opening `#admin` on another account just shows "Admins only". Uses `supabase/13-admin.sql`; then follow the steps at the top of that file to create the `admin` account in the Supabase dashboard and mark it as admin.
