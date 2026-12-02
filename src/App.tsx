@@ -1891,7 +1891,7 @@ function StacksApp() {
           {isApp ? null : (
             <>
               <hr className="menu-sep" />
-              <button onClick={() => { closeMenu(); location.href = APK_URL; }}>Get the Android app</button>
+              <button onClick={() => { closeMenu(); window.open(APK_URL, '_blank', 'noopener'); }}>Get the Android app</button>
             </>
           )}
         </div>

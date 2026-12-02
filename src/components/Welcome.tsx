@@ -148,7 +148,7 @@ export function Welcome({ onSignIn, onSignUp, onTry, hasLocal }: Readonly<Props>
             <div>
               <dt>Is there an app?</dt>
               <dd>
-                On Android, <a href={APK_URL}>download the Stacks app</a>. On iPhone, open Stacks in Safari and choose “Add to Home Screen”. It opens full screen like an app.
+                On Android, <a href={APK_URL} target="_blank" rel="noopener noreferrer">download the Stacks app</a>. On iPhone, open Stacks in Safari and choose “Add to Home Screen”. It opens full screen like an app.
               </dd>
             </div>
           )}
