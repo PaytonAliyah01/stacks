@@ -1578,3 +1578,17 @@ output.account-info {
 .admin-delete p { margin: 0; font-size: 0.88rem; }
 .admin-note { display: block; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); }
 .seg.admin-tabs { flex-wrap: wrap; overflow: visible; }
+
+/* Announcement banner (set on the admin page) */
+.announcement { display: flex; align-items: center; gap: 10px; padding: 9px max(16px, env(safe-area-inset-right, 0px)) 9px max(16px, env(safe-area-inset-left, 0px)); background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 0.92rem; }
+.announcement.warning { background: color-mix(in srgb, var(--bad) 14%, var(--surface)); }
+.announcement-tag { flex: none; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); }
+.announcement.warning .announcement-tag { background: var(--bad); color: #fff; }
+.announcement-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.announcement-text a { color: inherit; font-weight: 600; }
+.announcement-close { flex: none; font-size: 1.2rem; line-height: 1; }
+.admin-announce { display: flex; flex-direction: column; gap: 18px; }
+.admin-announce form { display: flex; flex-direction: column; gap: 10px; }
+.admin-announce label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.admin-announce .announcement { border: 1px solid var(--line); border-radius: 10px; }
+.admin-counter { font-weight: 400; font-size: 0.8rem; }

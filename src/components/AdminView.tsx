@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/cloud';
 import { Avatar } from './ProfileEditor';
+import { AnnouncementView } from './AnnouncementBanner';
 import {
   AdminNotReady,
   NotAdmin,
@@ -9,6 +10,9 @@ import {
   adminOverview,
   adminPosts,
   adminUsers,
+  announce,
+  clearAnnouncement,
+  currentAnnouncement,
   ago,
   deleteUser,
   isSuspended,
@@ -22,14 +26,17 @@ import {
   type AdminOverview,
   type AdminPost,
   type AdminUser,
+  type Announcement,
+  type AnnouncementTone,
 } from '../lib/admin';
 
-type Tab = 'overview' | 'users' | 'posts' | 'clubs' | 'log';
+type Tab = 'overview' | 'users' | 'posts' | 'clubs' | 'announce' | 'log';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'users', label: 'Users' },
   { id: 'posts', label: 'Feed posts' },
   { id: 'clubs', label: 'Clubs' },
+  { id: 'announce', label: 'Announcement' },
   { id: 'log', label: 'Log' },
 ];
 
@@ -240,6 +247,63 @@ function ClubsTab({ clubs, act }: Readonly<{ clubs: AdminClub[]; act: (f: () => 
   );
 }
 
+function AnnounceTab({ current, act }: Readonly<{ current: Announcement | null; act: (f: () => Promise<void>) => Promise<void> }>) {
+  const [message, setMessage] = useState('');
+  const [link, setLink] = useState('');
+  const [tone, setTone] = useState<AnnouncementTone>('new');
+  const linkOk = !link.trim() || /^https?:\/\/\S+$/.test(link.trim());
+  const ok = message.trim().length > 0 && message.length <= 280 && linkOk;
+  return (
+    <div className="admin-announce">
+      <section className="panel">
+        <h2>Showing now</h2>
+        {current ? (
+          <>
+            <AnnouncementView a={current} />
+            <p className="muted small">Posted {date(current.created_at)}. People who closed it won’t see it again; a new announcement shows to everyone.</p>
+            <div><Confirm label="Take it down" sure="Stop showing this to everyone?" onYes={() => act(clearAnnouncement)} /></div>
+          </>
+        ) : (
+          <p className="muted">No announcement is showing.</p>
+        )}
+      </section>
+      <section className="panel">
+        <h2>{current ? 'Replace it with' : 'New announcement'}</h2>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!ok) return;
+            void act(async () => {
+              await announce(message.trim(), link.trim(), tone);
+              setMessage('');
+              setLink('');
+            });
+          }}
+        >
+          <label>
+            <span>Message <span className="muted admin-counter">{message.length}/280</span></span>
+            <textarea rows={3} maxLength={280} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="New: book clubs! Start one from Reading → Together." />
+          </label>
+          <label>
+            <span>Link (optional)</span>
+            <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" />
+            {!linkOk && <span className="danger-text small">Links need to start with https://</span>}
+          </label>
+          <fieldset className="seg" aria-label="Kind">
+            {(['new', 'info', 'warning'] as const).map((t) => (
+              <button type="button" key={t} className={tone === t ? 'active' : ''} onClick={() => setTone(t)}>
+                {{ new: 'New feature', info: 'Note', warning: 'Heads up' }[t]}
+              </button>
+            ))}
+          </fieldset>
+          {message.trim() && <AnnouncementView a={{ message: message.trim(), link: linkOk && link.trim() ? link.trim() : null, tone }} />}
+          <div><button className="btn primary" type="submit" disabled={!ok}>Show to everyone</button></div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 function LogTab({ log }: Readonly<{ log: AdminLogEntry[] }>) {
   if (!log.length) return <p className="muted">Nothing changed yet. Everything you do here is listed.</p>;
   return (
@@ -262,7 +326,7 @@ type State =
   | { kind: 'not-admin' }
   | { kind: 'not-ready' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[] };
+  | { kind: 'ready'; overview: AdminOverview; users: AdminUser[]; posts: AdminPost[]; clubs: AdminClub[]; log: AdminLogEntry[]; announcement: Announcement | null };
 
 export function AdminView() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -275,8 +339,8 @@ export function AdminView() {
     if (!data.session) return setState({ kind: 'signed-out' });
     setMe(data.session.user.id);
     try {
-      const [overview, users, posts, clubs, log] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog()]);
-      setState({ kind: 'ready', overview, users, posts, clubs, log });
+      const [overview, users, posts, clubs, log, announcement] = await Promise.all([adminOverview(), adminUsers(), adminPosts(), adminClubs(), adminLog(), currentAnnouncement()]);
+      setState({ kind: 'ready', overview, users, posts, clubs, log, announcement });
     } catch (e) {
       if (e instanceof NotAdmin) setState({ kind: 'not-admin' });
       else if (e instanceof AdminNotReady) setState({ kind: 'not-ready' });
@@ -330,6 +394,7 @@ export function AdminView() {
       {tab === 'users' && <UsersTab users={state.users} me={me} act={act} />}
       {tab === 'posts' && <PostsTab posts={state.posts} act={act} />}
       {tab === 'clubs' && <ClubsTab clubs={state.clubs} act={act} />}
+      {tab === 'announce' && <AnnounceTab current={state.announcement} act={act} />}
       {tab === 'log' && <LogTab log={state.log} />}
     </Frame>
   );

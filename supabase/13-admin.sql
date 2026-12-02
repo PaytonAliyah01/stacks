@@ -190,3 +190,40 @@ begin
   perform public.admin_note('delete account', who, n);
 end $$;
 grant execute on function public.admin_delete_user(uuid) to authenticated;
+
+-- Announcements: one banner at a time, shown to everyone at the top of the app.
+create table if not exists public.announcements (
+  id uuid primary key default gen_random_uuid(),
+  message text not null check (char_length(message) between 1 and 280),
+  link text check (link is null or link ~ '^https?://'),
+  tone text not null default 'info' check (tone in ('info', 'new', 'warning')),
+  active boolean not null default true,
+  created_by uuid references auth.users on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.announcements enable row level security;
+drop policy if exists "anyone sees the live announcement" on public.announcements;
+create policy "anyone sees the live announcement" on public.announcements for select
+  to anon, authenticated using (active);
+
+create or replace function public.admin_announce(msg text, url text default null, kind text default 'info')
+returns uuid language plpgsql security definer set search_path = public as $$
+declare nid uuid;
+begin
+  perform public.admin_check();
+  update announcements set active = false where active;
+  insert into announcements (message, link, tone, created_by)
+  values (trim(msg), nullif(trim(coalesce(url, '')), ''), kind, auth.uid()) returning id into nid;
+  perform public.admin_note('announce', nid, trim(msg));
+  return nid;
+end $$;
+grant execute on function public.admin_announce(text, text, text) to authenticated;
+
+create or replace function public.admin_clear_announcement()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform public.admin_check();
+  update announcements set active = false where active;
+  perform public.admin_note('clear announcement', null, '');
+end $$;
+grant execute on function public.admin_clear_announcement() to authenticated;

@@ -131,3 +131,44 @@ export function matchesUser(u: AdminUser, q: string): boolean {
   if (!s) return true;
   return [u.username, u.display_name, u.email].some((x) => x?.toLowerCase().includes(s));
 }
+
+export type AnnouncementTone = 'info' | 'new' | 'warning';
+export interface Announcement {
+  id: string;
+  message: string;
+  link: string | null;
+  tone: AnnouncementTone;
+  created_at: string;
+}
+
+/** The banner everyone sees, if there is one. Quietly none when not set up. */
+export async function currentAnnouncement(): Promise<Announcement | null> {
+  const { data, error } = await supabase
+    .from('announcements')
+    .select('id, message, link, tone, created_at')
+    .eq('active', true)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (error || !data?.length) return null;
+  return data[0] as Announcement;
+}
+
+export const announce = (message: string, link: string, tone: AnnouncementTone) =>
+  call<string>('admin_announce', { msg: message, url: link, kind: tone });
+export const clearAnnouncement = () => call<void>('admin_clear_announcement');
+
+const DISMISSED_KEY = 'stacks.announcement.dismissed';
+export function dismissedAnnouncement(): string | null {
+  try {
+    return localStorage.getItem(DISMISSED_KEY);
+  } catch {
+    return null;
+  }
+}
+export function dismissAnnouncement(id: string) {
+  try {
+    localStorage.setItem(DISMISSED_KEY, id);
+  } catch {
+    /* storage blocked */
+  }
+}
