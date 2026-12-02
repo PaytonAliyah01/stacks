@@ -1,7 +1,8 @@
 import type { BookMetadata, Track } from '../types';
 import { firstInTurn, pause } from './inTurn';
 import { dropDiscogsNumber } from './text';
-import { supabase } from './cloud';
+import { SITE_URL, supabase } from './cloud';
+import { appGetJson, isApp } from './native';
 
 const TIMEOUT_MS = 8000;
 
@@ -9,6 +10,7 @@ const TIMEOUT_MS = 8000;
 const isBlank = (v: unknown) => v === undefined || v === '' || (Array.isArray(v) && v.length === 0);
 
 export async function getJson(url: string): Promise<unknown> {
+  if (isApp && url.startsWith('https://www.googleapis.com/')) return getJsonInApp(url);
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -27,6 +29,15 @@ export async function getJson(url: string): Promise<unknown> {
   } finally {
     clearTimeout(t);
   }
+}
+
+async function getJsonInApp(url: string): Promise<unknown> {
+  const { status, data } = await appGetJson(url, SITE_URL, TIMEOUT_MS);
+  if (status < 200 || status >= 300) {
+    const detail = (data as { error?: { message?: string } } | null)?.error?.message ?? '';
+    throw Object.assign(new Error(`HTTP ${status}`), { detail });
+  }
+  return data;
 }
 
 const https = (u?: string) => u?.replace(/^http:/, 'https:');

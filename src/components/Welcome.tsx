@@ -1,4 +1,5 @@
 import features from './welcome-features.json';
+import { APK_URL, isApp } from '../lib/native';
 
 interface Props {
   onSignIn: () => void;
@@ -143,10 +144,14 @@ export function Welcome({ onSignIn, onSignUp, onTry, hasLocal }: Readonly<Props>
             <dt>Do I need a barcode scanner?</dt>
             <dd>No. Your phone camera works, or type the ISBN. A USB scanner is just faster for a whole bookcase.</dd>
           </div>
-          <div>
-            <dt>Is there an app?</dt>
-            <dd>Open Stacks in your phone’s browser and choose “Add to Home Screen”. It opens full screen like an app.</dd>
-          </div>
+          {isApp ? null : (
+            <div>
+              <dt>Is there an app?</dt>
+              <dd>
+                On Android, <a href={APK_URL}>download the Stacks app</a>. On iPhone, open Stacks in Safari and choose “Add to Home Screen”. It opens full screen like an app.
+              </dd>
+            </div>
+          )}
           <div>
             <dt>Can I take my data with me?</dt>
             <dd>Any time: download a backup file, or a spreadsheet of your whole library.</dd>

@@ -1,4 +1,5 @@
-import { supabase } from './cloud';
+import { SITE_URL, supabase } from './cloud';
+import { isApp } from './native';
 import type { Book, BookFormat, Bookcase, BookSeries, ItemKind, Placement, VinylSize } from '../types';
 
 /** Your shareable shelf link and what it shows. */
@@ -53,7 +54,7 @@ export async function newShareToken(uid: string): Promise<ShareLink> {
   return data as ShareLink;
 }
 
-export const shareUrl = (token: string) => `${location.origin}${location.pathname}#shelf/${token}`;
+export const shareUrl = (token: string) => `${isApp ? SITE_URL : location.origin + location.pathname}#shelf/${token}`;
 export const tokenFromHash = (hash = location.hash) => /^#shelf\/([0-9a-f]{24,64})$/i.exec(hash)?.[1];
 
 export interface SharedItem {
