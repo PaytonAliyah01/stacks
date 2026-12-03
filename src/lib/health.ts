@@ -35,6 +35,18 @@ function explain(e: unknown): { state: HealthState; detail: string } {
   return { state: 'down', detail: msg || 'Failed.' };
 }
 
+/** Calls one of Stacks' Edge Functions and turns "couldn't even reach it" into a clear reason. */
+async function callFunction(name: string, body: Record<string, unknown>): Promise<{ data: unknown; missing?: string }> {
+  const { data, error } = await adminDb().functions.invoke(name, { body });
+  if (!error) return { data };
+  const status = (error as { context?: { status?: number } }).context?.status;
+  // A function that was never deployed gives no answer the browser may read, so supabase-js
+  // reports "Failed to send a request"; a 404 means the same with an answer.
+  if (status === 404 || error.name === 'FunctionsFetchError')
+    return { data: null, missing: `The “${name}” Edge Function isn’t deployed in Supabase (or isn’t answering). Supabase → Edge Functions should list “${name}”.` };
+  throw new Error(error.message);
+}
+
 export const CHECKS: Check[] = [
   {
     id: 'database',
@@ -101,12 +113,8 @@ export const CHECKS: Check[] = [
     name: 'Discogs (through Stacks)',
     what: 'Pressings, prices, Discogs import',
     run: async () => {
-      const { data, error } = await adminDb().functions.invoke('discogs', { body: { ping: true } });
-      if (error) {
-        const status = (error as { context?: { status?: number } }).context?.status;
-        if (status === 404) return { state: 'down', detail: 'The “discogs” Edge Function isn’t deployed in Supabase.' };
-        throw new Error(error.message);
-      }
+      const { data, missing } = await callFunction('discogs', { ping: true });
+      if (missing) return { state: 'down', detail: missing };
       return (data as { ready?: boolean })?.ready
         ? { detail: 'Running, with the site’s Discogs token.' }
         : { state: 'warn', detail: 'Running, but the Discogs token secret isn’t set in Supabase.' };
@@ -117,12 +125,8 @@ export const CHECKS: Check[] = [
     name: 'Last.fm (through Stacks)',
     what: 'Scrobbling spins',
     run: async () => {
-      const { data, error } = await adminDb().functions.invoke('lastfm', { body: { action: 'status' } });
-      if (error) {
-        const status = (error as { context?: { status?: number } }).context?.status;
-        if (status === 404) return { state: 'down', detail: 'The “lastfm” Edge Function isn’t deployed in Supabase.' };
-        throw new Error(error.message);
-      }
+      const { data, missing } = await callFunction('lastfm', { action: 'status' });
+      if (missing) return { state: 'down', detail: missing };
       return (data as { apiKey?: string })?.apiKey
         ? { detail: 'Running, with the Last.fm API key.' }
         : { state: 'warn', detail: 'Running, but the Last.fm API key secret isn’t set in Supabase.' };
